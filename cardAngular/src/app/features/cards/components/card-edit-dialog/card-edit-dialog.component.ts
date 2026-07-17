@@ -889,14 +889,6 @@ export class CardEditDialogComponent implements OnInit {
       return;
     }
 
-    // Vérifier la taille des fichiers (5MB max)
-    const maxSize = 5 * 1024 * 1024;
-    const oversizedFiles = files.filter(file => file.size > maxSize);
-    if (oversizedFiles.length > 0) {
-      this.snackBar.open('Fichiers trop volumineux (max 5MB)', 'Fermer', { duration: 3000 });
-      return;
-    }
-
     // Créer les prévisualisations
     this.createPreviews(files);
     this.selectedImages = files;

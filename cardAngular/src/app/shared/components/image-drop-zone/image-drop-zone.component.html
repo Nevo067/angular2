@@ -9,7 +9,7 @@
       <div class="drop-icon">📁</div>
       <p class="drop-text">{{ placeholder }}</p>
       <p class="drop-hint">Formats acceptés: JPG, PNG, GIF, WebP</p>
-      <p class="drop-hint">Taille max: {{ formatFileSize(maxFileSize) }}</p>
+      <p class="drop-hint" *ngIf="maxFileSize != null">Taille max: {{ formatFileSize(maxFileSize!) }}</p>
     </div>
   </div>
 

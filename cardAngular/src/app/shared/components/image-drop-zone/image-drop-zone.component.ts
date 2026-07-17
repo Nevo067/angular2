@@ -7,7 +7,7 @@ import { Component, Input, Output, EventEmitter, HostListener } from '@angular/c
 })
 export class ImageDropZoneComponent {
   @Input() maxFiles: number = 5;
-  @Input() maxFileSize: number = 5 * 1024 * 1024; // 5MB par défaut
+  @Input() maxFileSize: number | null = null;
   @Input() acceptedTypes: string[] = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
   @Input() placeholder: string = 'Glissez-déposez vos images ici ou cliquez pour sélectionner';
   @Input() disabled: boolean = false;
@@ -80,12 +80,13 @@ export class ImageDropZoneComponent {
       return;
     }
 
-    // Vérifier la taille des fichiers
-    const oversizedFiles = files.filter(file => file.size > this.maxFileSize);
-    if (oversizedFiles.length > 0) {
-      console.warn(`Fichiers trop volumineux (max ${this.formatFileSize(this.maxFileSize)})`);
-      this.filesSelected.emit([]);
-      return;
+    if (this.maxFileSize != null) {
+      const oversizedFiles = files.filter(file => file.size > this.maxFileSize!);
+      if (oversizedFiles.length > 0) {
+        console.warn(`Fichiers trop volumineux (max ${this.formatFileSize(this.maxFileSize!)})`);
+        this.filesSelected.emit([]);
+        return;
+      }
     }
 
     // Créer les prévisualisations
