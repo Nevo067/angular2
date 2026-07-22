@@ -145,11 +145,42 @@ mat-dialog-actions button {
 /* Responsive */
 @media (max-width: 768px) {
   .condition-relations-dialog {
-    min-width: 90vw;
-    max-width: 95vw;
+    min-width: auto;
+    max-width: 100%;
+  }
+
+  .dialog-content {
+    padding: 16px;
+    max-height: calc(100dvh - 150px);
+  }
+
+  .condition-description {
+    padding: 16px;
   }
 
   .selection-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
+    max-height: none;
+  }
+
+  .selection-item {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .item-content {
+    min-width: 0;
+  }
+
+  mat-dialog-actions {
+    padding: 12px 16px;
+    flex-direction: column;
+  }
+
+  mat-dialog-actions button {
+    width: 100%;
+    min-width: auto;
+    justify-content: center;
   }
 }

@@ -137,3 +137,41 @@
   opacity: 0.7;
 }
 
+@media (max-width: 768px) {
+  .options-section {
+    padding: 12px;
+  }
+
+  .options-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .options-header button {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .option-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .drag-handle {
+    justify-content: flex-start;
+  }
+
+  .option-actions {
+    justify-content: stretch;
+  }
+
+  .option-actions button {
+    flex: 1;
+  }
+
+  .info-box {
+    align-items: flex-start;
+  }
+}
+

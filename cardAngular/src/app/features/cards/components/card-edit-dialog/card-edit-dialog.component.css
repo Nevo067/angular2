@@ -477,12 +477,27 @@
 
 /* Responsive */
 @media (max-width: 768px) {
+  .card-edit-dialog {
+    max-width: 100%;
+    min-height: auto;
+  }
+
   .form-row {
     flex-direction: column;
     gap: 15px;
   }
 
+  .image-drop-zone {
+    min-height: 160px;
+    padding: 16px;
+  }
+
   .upload-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .test-actions {
     flex-direction: column;
     align-items: stretch;
   }
@@ -500,6 +515,29 @@
   .effects-list,
   .conditions-list {
     max-height: 300px;
+  }
+
+  .effect-meta,
+  .effect-header-summary {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .preview-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+
+  .image-grid {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+
+  .drop-icon {
+    font-size: 40px;
+  }
+
+  .drop-text {
+    font-size: 14px;
   }
 }
 

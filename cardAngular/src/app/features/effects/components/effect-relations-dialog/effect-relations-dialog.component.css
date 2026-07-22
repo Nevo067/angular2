@@ -180,13 +180,27 @@
 /* Responsive */
 @media (max-width: 768px) {
   .effect-relations-dialog {
-    min-width: 90vw;
-    max-width: 95vw;
+    min-width: auto;
+    max-width: 100%;
+  }
+
+  .dialog-content {
+    padding: 16px;
+    max-height: calc(100dvh - 150px);
+  }
+
+  .effect-info {
+    padding: 16px;
+  }
+
+  .effect-info h3 {
+    font-size: 22px;
   }
 
   .conditions-grid,
   .actions-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .section-header {
@@ -195,10 +209,25 @@
     gap: 10px;
   }
 
+  .section-header button {
+    width: 100%;
+  }
+
   .condition-actions,
   .action-actions {
     position: static;
     margin-top: 10px;
+    justify-content: center;
+  }
+
+  .dialog-actions {
+    padding: 12px 16px;
+    flex-direction: column;
+  }
+
+  .dialog-actions button {
+    width: 100%;
+    min-width: auto;
     justify-content: center;
   }
 }

@@ -45,6 +45,7 @@
 
 .table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-light);
   border-radius: 0 0 8px 8px;
   background-color: var(--background-primary);
@@ -159,13 +160,17 @@
 
 /* Responsive */
 @media (max-width: 768px) {
+  .data-table-container {
+    border-radius: 6px;
+  }
+
   .table-header {
     padding: 8px;
   }
 
   .search-container {
     max-width: 100%;
-    min-width: 280px;
+    min-width: 0;
   }
 
   .search-input {
@@ -174,7 +179,106 @@
   }
 
   .data-table {
-    min-width: 400px;
+    min-width: 100%;
+  }
+
+  mat-header-cell,
+  mat-cell {
+    min-width: 88px;
+    padding: 0 8px;
+    word-break: break-word;
+  }
+
+  mat-header-cell.mat-column-select,
+  mat-cell.mat-column-select {
+    min-width: 48px;
+    max-width: 48px;
+    padding: 0 4px;
+  }
+
+  mat-header-cell.mat-column-expand,
+  mat-cell.mat-column-expand {
+    min-width: 44px !important;
+    max-width: 44px !important;
+    width: 44px !important;
+  }
+
+  mat-header-cell.mat-column-actions,
+  mat-cell.mat-column-actions {
+    width: auto !important;
+    min-width: 116px !important;
+    max-width: 160px !important;
+    padding: 4px !important;
+  }
+
+  mat-cell.mat-column-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+
+  .action-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+
+  .action-button mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .image-cell {
+    height: 88px;
+    padding: 6px;
+  }
+
+  .table-image {
+    max-width: 96px;
+    max-height: 78px;
+  }
+
+  .no-image-placeholder {
+    width: 56px;
+    height: 56px;
+  }
+
+  .expanded-detail-content {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  mat-header-cell,
+  mat-cell {
+    min-width: 76px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
+  mat-header-cell.mat-column-actions,
+  mat-cell.mat-column-actions {
+    min-width: 104px !important;
+    max-width: 128px !important;
+  }
+
+  .action-button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+  }
+
+  .image-cell {
+    height: 72px;
+  }
+
+  .table-image {
+    max-width: 76px;
+    max-height: 62px;
   }
 }
 
