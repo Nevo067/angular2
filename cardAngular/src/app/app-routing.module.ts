@@ -9,18 +9,21 @@ import { EffectListComponent } from './features/effects/components/effect-list/e
 import { EffectParametersPageComponent } from './features/effects/components/effect-parameters-page/effect-parameters-page.component';
 import { ActionParametersPageComponent } from './features/actions/components/action-parameters-page/action-parameters-page.component';
 import { ParameterDefinitionListComponent } from './features/parameters/components/parameter-definition-list/parameter-definition-list.component';
+import { LoginComponent } from './features/auth/components/login/login.component';
+import { AuthGuard } from './core/guards/auth.guard';
 
 const routes: Routes = [
+  { path: 'login', component: LoginComponent },
   { path: '', redirectTo: '/cards', pathMatch: 'full' },
-  { path: 'cards', component: CardListComponent },
-  { path: 'actions', component: ActionListComponent },
-  { path: 'actions/:id/parameters', component: ActionParametersPageComponent },
-  { path: 'conditions', component: ConditionListComponent },
-  { path: 'conditions/:id/parameter-definitions', component: ConditionParameterCatalogPageComponent },
-  { path: 'effects', component: EffectListComponent },
-  { path: 'effects/:effectId/conditions/:conditionId/parameters', component: ConditionParametersPageComponent },
-  { path: 'effects/:id/parameters', component: EffectParametersPageComponent },
-  { path: 'parameters', component: ParameterDefinitionListComponent },
+  { path: 'cards', component: CardListComponent, canActivate: [AuthGuard] },
+  { path: 'actions', component: ActionListComponent, canActivate: [AuthGuard] },
+  { path: 'actions/:id/parameters', component: ActionParametersPageComponent, canActivate: [AuthGuard] },
+  { path: 'conditions', component: ConditionListComponent, canActivate: [AuthGuard] },
+  { path: 'conditions/:id/parameter-definitions', component: ConditionParameterCatalogPageComponent, canActivate: [AuthGuard] },
+  { path: 'effects', component: EffectListComponent, canActivate: [AuthGuard] },
+  { path: 'effects/:effectId/conditions/:conditionId/parameters', component: ConditionParametersPageComponent, canActivate: [AuthGuard] },
+  { path: 'effects/:id/parameters', component: EffectParametersPageComponent, canActivate: [AuthGuard] },
+  { path: 'parameters', component: ParameterDefinitionListComponent, canActivate: [AuthGuard] },
   { path: '**', redirectTo: '/cards' }
 ];
 

@@ -18,6 +18,14 @@
       </a>
     </div>
 
+    <!-- Utilisateur connecté -->
+    <div class="navbar-user" *ngIf="currentUser$ | async as user">
+      <span class="user-name">{{ user.username }}</span>
+      <button mat-stroked-button class="logout-button" (click)="logout()">
+        Déconnexion
+      </button>
+    </div>
+
     <!-- Menu mobile -->
     <button mat-icon-button class="mobile-menu-toggle" (click)="toggleMobileMenu()">
       <mat-icon>{{ isMobileMenuOpen ? 'close' : 'menu' }}</mat-icon>

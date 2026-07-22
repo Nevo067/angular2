@@ -1,4 +1,6 @@
 import { Component, HostListener } from '@angular/core';
+import { AuthService, User } from '../../../core/services/auth.service';
+import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-navigation',
@@ -8,6 +10,7 @@ import { Component, HostListener } from '@angular/core';
 })
 export class NavigationComponent {
   isMobileMenuOpen = false;
+  currentUser$: Observable<User | null>;
 
   menuItems = [
     {
@@ -47,7 +50,13 @@ export class NavigationComponent {
     }
   ];
 
-  constructor() {}
+  constructor(private authService: AuthService) {
+    this.currentUser$ = this.authService.currentUser$;
+  }
+
+  logout(): void {
+    this.authService.logout();
+  }
 
   toggleMobileMenu(): void {
     this.isMobileMenuOpen = !this.isMobileMenuOpen;
@@ -59,7 +68,6 @@ export class NavigationComponent {
 
   @HostListener('window:resize', ['$event'])
   onResize(event: any): void {
-    // Fermer le menu mobile si la fenêtre devient plus large
     if (event.target.innerWidth > 768) {
       this.isMobileMenuOpen = false;
     }

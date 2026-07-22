@@ -285,3 +285,28 @@
     border-color: var(--text-white);
   }
 }
+
+.navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 1rem;
+  flex-shrink: 0;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.95;
+}
+
+.logout-button {
+  color: var(--text-white) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+}
+
+@media (max-width: 768px) {
+  .navbar-user {
+    display: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { HttpClientModule } from '@angular/common/http';
+import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 
 import { AppRoutingModule } from './app-routing.module';
@@ -55,6 +55,8 @@ import { ActionParametersPageComponent } from './features/actions/components/act
 import { ConditionParametersPageComponent } from './features/conditions/components/condition-parameters-page/condition-parameters-page.component';
 import { EffectParametersPageComponent } from './features/effects/components/effect-parameters-page/effect-parameters-page.component';
 import { ConditionParameterCatalogPageComponent } from './features/conditions/components/condition-parameter-catalog-page/condition-parameter-catalog-page.component';
+import { LoginComponent } from './features/auth/components/login/login.component';
+import { AuthInterceptor } from './core/interceptors/auth.interceptor';
 
 @NgModule({
   declarations: [
@@ -74,7 +76,8 @@ import { ConditionParameterCatalogPageComponent } from './features/conditions/co
     ConditionRelationsDialogComponent,
     NavigationComponent,
     DataTableComponent,
-    ParameterDefinitionEditDialogComponent
+    ParameterDefinitionEditDialogComponent,
+    LoginComponent
   ],
   imports: [
     BrowserModule,
@@ -114,7 +117,13 @@ import { ConditionParameterCatalogPageComponent } from './features/conditions/co
     ConditionParameterCatalogPageComponent,
     ParameterDefinitionListComponent
   ],
-  providers: [],
+  providers: [
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: AuthInterceptor,
+      multi: true
+    }
+  ],
   bootstrap: [AppComponent]
 })
 export class AppModule { }

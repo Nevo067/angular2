@@ -1,5 +1,6 @@
 // Services de base
 export * from './base-api.service';
+export * from './auth.service';
 
 // Services spécifiques
 export * from './card.service';
