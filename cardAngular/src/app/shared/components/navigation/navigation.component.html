@@ -42,5 +42,12 @@
        (click)="closeMobileMenu()">
       <span>{{ item.label }}</span>
     </a>
+
+    <div class="mobile-user" *ngIf="currentUser$ | async as user">
+      <span class="mobile-user-name">{{ user.username }}</span>
+      <button mat-stroked-button class="mobile-logout-button" (click)="logout(); closeMobileMenu()">
+        Déconnexion
+      </button>
+    </div>
   </div>
 </nav>

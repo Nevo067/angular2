@@ -73,6 +73,73 @@ body {
   color: var(--text-primary);
 }
 
+/* Ajustements globaux pour smartphones, sans modifier la mise en page bureau */
+@media (max-width: 768px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  .cdk-overlay-pane.mat-mdc-dialog-panel {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .mat-mdc-dialog-container,
+  .mat-mdc-dialog-surface {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .mat-mdc-dialog-content {
+    max-height: calc(100dvh - 152px) !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .mat-mdc-dialog-actions {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 12px 16px !important;
+  }
+
+  .mat-mdc-dialog-actions button {
+    min-height: 44px;
+  }
+
+  .mat-mdc-paginator-container {
+    min-height: auto !important;
+    padding: 8px !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+
+  .mat-mdc-paginator-page-size {
+    margin-right: 0 !important;
+  }
+
+  .mat-mdc-paginator-range-actions {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .mat-mdc-dialog-content {
+    max-height: calc(100dvh - 128px) !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .mat-mdc-dialog-actions {
+    align-items: stretch !important;
+    flex-direction: column !important;
+  }
+
+  .mat-mdc-dialog-actions button {
+    width: 100%;
+  }
+}
+
 /* Styles personnalisés pour les snackbars (notifications) */
 .success-snackbar {
   background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%) !important;
