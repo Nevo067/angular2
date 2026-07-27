@@ -70,40 +70,60 @@ export class ParameterDisplayComponent implements OnInit {
     });
   }
 
+  private formatScalar(
+    definition: ParameterDefinitionDTO,
+    value: ActionParameterValueDTO | ConditionParameterValueDTO
+  ): string {
+    if (definition.valueType === 'STRING') {
+      return value.valueString != null && value.valueString !== '' ? value.valueString : '—';
+    }
+    if (definition.valueType === 'NUMBER' && value.valueNumber !== null && value.valueNumber !== undefined) {
+      return value.valueNumber.toString();
+    }
+    if (definition.valueType === 'ENUM' && value.enumOptionCode) {
+      return value.enumOptionCode;
+    }
+    return 'N/A';
+  }
+
   private mapParametersToDisplay(
     values: (ActionParameterValueDTO | ConditionParameterValueDTO)[],
     definitions: ParameterDefinitionDTO[]
   ): ParameterDisplay[] {
     const definitionMap = new Map(definitions.map(d => [d.code, d]));
+    const byCode = new Map<string, (ActionParameterValueDTO | ConditionParameterValueDTO)[]>();
 
-    return values.map(value => {
-      const definition = definitionMap.get(value.parameterDefinitionCode);
+    for (const value of values) {
+      const code = value.parameterDefinitionCode;
+      if (!byCode.has(code)) {
+        byCode.set(code, []);
+      }
+      byCode.get(code)!.push(value);
+    }
+
+    const result: ParameterDisplay[] = [];
+    for (const [code, list] of byCode) {
+      const sorted = [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+      const definition = definitionMap.get(code);
       if (!definition) {
-        return {
-          code: value.parameterDefinitionCode,
-          label: value.parameterDefinitionCode,
+        result.push({
+          code,
+          label: code,
           valueType: 'UNKNOWN',
-          displayValue: 'N/A'
-        };
+          displayValue: sorted.map(v => this.formatScalar({ code, label: code, valueType: 'STRING' }, v)).join(', ')
+        });
+        continue;
       }
 
-      let displayValue = 'N/A';
-      if (definition.valueType === 'STRING') {
-        displayValue =
-          value.valueString != null && value.valueString !== '' ? value.valueString : '—';
-      } else if (definition.valueType === 'NUMBER' && value.valueNumber !== null && value.valueNumber !== undefined) {
-        displayValue = value.valueNumber.toString();
-      } else if (definition.valueType === 'ENUM' && value.enumOptionCode) {
-        displayValue = value.enumOptionCode;
-      }
-
-      return {
+      const displayValue = sorted.map(v => this.formatScalar(definition, v)).join(', ');
+      result.push({
         code: definition.code,
         label: definition.label,
         valueType: definition.valueType,
         displayValue
-      };
-    });
+      });
+    }
+    return result;
   }
 
   getTypeColor(valueType: string): string {

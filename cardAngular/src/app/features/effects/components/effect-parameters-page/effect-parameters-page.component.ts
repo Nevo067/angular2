@@ -29,6 +29,7 @@ import {
 } from '../../../../core/models';
 import { ParameterEditorComponent } from '../../../../shared/components/parameter-editor/parameter-editor.component';
 import { ParameterDefinitionEditDialogComponent } from '../../../parameters/components/parameter-definition-edit-dialog/parameter-definition-edit-dialog.component';
+import { toParameterDefinitionPayload } from '../../../parameters/utils/parameter-definition-payload';
 import { UiFeedbackService } from '../../../../shared/services/ui-feedback.service';
 
 @Component({
@@ -354,8 +355,8 @@ export class EffectParametersPageComponent implements OnInit {
     });
   }
 
-  private saveNewDefinition(data: any): void {
-    this.defs.createDefinition(data).subscribe({
+  private saveNewDefinition(data: ParameterDefinitionDTO): void {
+    this.defs.createDefinition(toParameterDefinitionPayload(data)).subscribe({
       next: () => {
         console.log('Définition créée avec succès');
         this.load(); // Recharger les définitions et valeurs

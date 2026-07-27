@@ -75,13 +75,23 @@
 
 .card-title {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .card-title h3 {
-  margin: 0 0 8px 0;
+  margin: 0;
   color: var(--text-primary);
   font-size: 18px;
   font-weight: 500;
+}
+
+.card-title-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
 }
 
 .type-badge {
@@ -107,6 +117,11 @@
 .type-badge-enum {
   background: #e8f5e9;
   color: #388e3c;
+}
+
+.type-badge-multi {
+  background: #fff3e0;
+  color: #e65100;
 }
 
 .card-actions {

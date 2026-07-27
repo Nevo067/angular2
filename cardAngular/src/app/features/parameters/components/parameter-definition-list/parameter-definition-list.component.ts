@@ -7,6 +7,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { ParameterDefinitionService } from '../../../../core/services';
 import { ParameterDefinitionDTO } from '../../../../core/models';
 import { ParameterDefinitionEditDialogComponent } from '../parameter-definition-edit-dialog/parameter-definition-edit-dialog.component';
+import { toParameterDefinitionPayload } from '../../utils/parameter-definition-payload';
 
 @Component({
   selector: 'app-parameter-definition-list',
@@ -80,13 +81,13 @@ export class ParameterDefinitionListComponent implements OnInit {
     });
   }
 
-  private saveDefinition(data: any): void {
+  private saveDefinition(data: ParameterDefinitionDTO): void {
+    const payload = toParameterDefinitionPayload(data);
     if (data.id) {
-      // Modification
-      this.parameterService.updateDefinition(data.code, data).subscribe({
-        next: () => {
+      this.parameterService.updateDefinition(data.code, payload).subscribe({
+        next: (saved) => {
+          this.upsertDefinition(saved);
           console.log('Définition modifiée avec succès');
-          this.loadDefinitions();
         },
         error: (error: any) => {
           console.error('Erreur lors de la modification:', error);
@@ -94,11 +95,10 @@ export class ParameterDefinitionListComponent implements OnInit {
         }
       });
     } else {
-      // Création
-      this.parameterService.createDefinition(data).subscribe({
-        next: () => {
+      this.parameterService.createDefinition(payload).subscribe({
+        next: (saved) => {
+          this.upsertDefinition(saved);
           console.log('Définition créée avec succès');
-          this.loadDefinitions();
         },
         error: (error: any) => {
           console.error('Erreur lors de la création:', error);
@@ -108,8 +108,20 @@ export class ParameterDefinitionListComponent implements OnInit {
     }
   }
 
+  private upsertDefinition(saved: ParameterDefinitionDTO): void {
+    const idx = this.definitions.findIndex(d => d.code === saved.code);
+    if (idx >= 0) {
+      this.definitions = [
+        ...this.definitions.slice(0, idx),
+        saved,
+        ...this.definitions.slice(idx + 1)
+      ];
+    } else {
+      this.definitions = [...this.definitions, saved];
+    }
+  }
+
   getValueTypeClass(valueType: string): string {
     return `type-badge-${valueType.toLowerCase()}`;
   }
 }
-

@@ -102,16 +102,46 @@
               <span>La carte sera créée avec l'image en une seule opération !</span>
             </div>
 
-            <!-- Images existantes -->
+            <!-- Images existantes / courante -->
             <div class="existing-images" *ngIf="existingImages.length > 0">
-              <h4>Images existantes</h4>
+              <h4>Image actuelle</h4>
               <div class="image-grid">
                 <div class="image-item" *ngFor="let image of existingImages; let i = index">
                   <img [src]="image.url" [alt]="'Image ' + (i + 1)" class="existing-image" *ngIf="image.url">
-                  <button mat-icon-button class="remove-image-btn" (click)="removeExistingImage(i)">
+                  <button mat-icon-button class="remove-image-btn" type="button" (click)="removeExistingImage(i)">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>
+              </div>
+            </div>
+
+            <!-- Galerie : réutiliser une image déjà uploadée -->
+            <div class="image-gallery">
+              <div class="gallery-header">
+                <h4>Choisir une image existante</h4>
+                <button mat-button type="button" (click)="loadGalleryImages()" [disabled]="isLoadingGallery">
+                  <mat-icon>refresh</mat-icon>
+                  Actualiser
+                </button>
+              </div>
+              <p class="section-description">
+                Réutilisez une image déjà uploadée pour cette carte (ou une autre).
+              </p>
+              <div class="gallery-loading" *ngIf="isLoadingGallery">Chargement de la galerie…</div>
+              <div class="gallery-empty" *ngIf="!isLoadingGallery && galleryImages.length === 0">
+                Aucune image uploadée pour le moment.
+              </div>
+              <div class="gallery-grid" *ngIf="!isLoadingGallery && galleryImages.length > 0">
+                <button
+                  type="button"
+                  class="gallery-item"
+                  *ngFor="let image of galleryImages"
+                  [class.selected]="isGalleryImageSelected(image)"
+                  (click)="selectGalleryImage(image)"
+                  [disabled]="isUploading">
+                  <img [src]="image.url" [alt]="image.fileName" />
+                  <span class="gallery-item-name">{{ image.fileName }}</span>
+                </button>
               </div>
             </div>
           </div>

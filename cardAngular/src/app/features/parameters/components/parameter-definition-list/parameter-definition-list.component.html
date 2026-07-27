@@ -12,9 +12,12 @@
       <div class="card-header">
         <div class="card-title">
           <h3>{{ def.label }}</h3>
-          <span [class]="'type-badge ' + getValueTypeClass(def.valueType)">
-            {{ def.valueType }}
-          </span>
+          <div class="card-title-badges">
+            <span [class]="'type-badge ' + getValueTypeClass(def.valueType)">
+              {{ def.valueType }}
+            </span>
+            <span *ngIf="def.allowMultiple" class="type-badge type-badge-multi">Multi</span>
+          </div>
         </div>
         <div class="card-actions">
           <button mat-icon-button (click)="editDefinition(def)" color="primary">

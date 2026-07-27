@@ -41,7 +41,8 @@ export class ParameterDefinitionEditDialogComponent implements OnInit {
       code: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/^[A-Z_][A-Z0-9_]*$/)]],
       label: ['', [Validators.required, Validators.minLength(2)]],
       valueType: ['STRING', [Validators.required]],
-      description: ['']
+      description: [''],
+      allowMultiple: [false]
     });
   }
 
@@ -52,12 +53,35 @@ export class ParameterDefinitionEditDialogComponent implements OnInit {
   }
 
   private loadDefinitionData(): void {
-    if (this.data.definition) {
-      this.definitionForm.patchValue(this.data.definition);
-      if (this.data.definition.valueType === 'ENUM') {
-        this.loadOptions();
-      }
+    const code = this.data.definition?.code;
+    if (!code) {
+      return;
     }
+    this.parameterService.getDefinition(code).subscribe({
+      next: (def) => {
+        this.data.definition = def;
+        this.definitionForm.patchValue({
+          id: def.id ?? null,
+          code: def.code,
+          label: def.label,
+          valueType: def.valueType,
+          description: def.description ?? '',
+          allowMultiple: def.allowMultiple === true
+        });
+        if (def.valueType === 'ENUM') {
+          this.loadOptions();
+        }
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement de la définition:', error);
+        if (this.data.definition) {
+          this.definitionForm.patchValue({
+            ...this.data.definition,
+            allowMultiple: this.data.definition.allowMultiple === true
+          });
+        }
+      }
+    });
   }
 
   private loadOptions(): void {
@@ -211,11 +235,21 @@ export class ParameterDefinitionEditDialogComponent implements OnInit {
 
   onSave(): void {
     if (this.definitionForm.valid) {
-      const formValue = this.definitionForm.value;
-      this.dialogRef.close(formValue);
+      this.dialogRef.close(this.buildSavePayload());
     } else {
       this.markFormGroupTouched();
     }
+  }
+
+  private buildSavePayload(): ParameterDefinitionDTO {
+    return {
+      id: this.definitionForm.get('id')?.value ?? undefined,
+      code: String(this.definitionForm.get('code')?.value ?? '').trim(),
+      label: String(this.definitionForm.get('label')?.value ?? '').trim(),
+      valueType: this.definitionForm.get('valueType')?.value,
+      description: String(this.definitionForm.get('description')?.value ?? ''),
+      allowMultiple: this.definitionForm.get('allowMultiple')?.value === true
+    };
   }
 
   onCancel(): void {

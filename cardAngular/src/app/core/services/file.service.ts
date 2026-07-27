@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 import { HttpClient, HttpEvent, HttpEventType, HttpProgressEvent } from '@angular/common/http';
 import { map, catchError, filter } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { FileUploadResponse, UploadResponse, FileInfo } from '../models';
+import { FileUploadResponse, UploadResponse, FileInfo, GalleryImage } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -12,7 +12,20 @@ export class FileService {
   private readonly baseUrl: string;
 
   constructor(private http: HttpClient) {
-    this.baseUrl = environment.apiUrl || 'http://localhost:8080';
+    this.baseUrl = environment.apiUrl || 'http://localhost:8080/api';
+  }
+
+  /**
+   * Liste toutes les images déjà uploadées (galerie)
+   */
+    listImages(): Observable<GalleryImage[]> {
+    return this.http.get<GalleryImage[]>(`${this.baseUrl}/files/gallery`).pipe(
+      map(images => (images || []).map(img => ({
+        fileName: img.fileName,
+        url: this.toAbsoluteUrl(img.url || `/api/files/images/${img.fileName}`)
+      }))),
+      catchError(this.handleError)
+    );
   }
 
   /**
@@ -21,9 +34,25 @@ export class FileService {
   uploadFile(file: File): Observable<UploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('fileName', file.name);
 
-    return this.http.post<UploadResponse>(`${this.baseUrl}/files/upload`, formData)
+    return this.http.post<{ fileName: string; url?: string }>(`${this.baseUrl}/files/upload`, formData)
       .pipe(
+        map(response => {
+          const fileName = response.fileName;
+          const url = this.toAbsoluteUrl(response.url || `/api/files/images/${fileName}`);
+          return {
+            success: true,
+            message: 'Upload réussi',
+            fileName,
+            url,
+            file: {
+              fileName,
+              originalName: file.name,
+              url
+            } as FileUploadResponse
+          } as UploadResponse;
+        }),
         catchError(this.handleError)
       );
   }
@@ -34,6 +63,7 @@ export class FileService {
   uploadFileWithProgress(file: File): Observable<HttpProgressEvent> {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('fileName', file.name);
 
     return this.http.post(`${this.baseUrl}/files/upload`, formData, {
       reportProgress: true,
@@ -54,7 +84,7 @@ export class FileService {
    * Récupère une image par son nom de fichier
    */
   getImage(fileName: string): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/files/${fileName}`, {
+    return this.http.get(`${this.baseUrl}/files/images/${fileName}`, {
       responseType: 'blob'
     }).pipe(
       catchError(this.handleError)
@@ -65,14 +95,14 @@ export class FileService {
    * Récupère l'URL d'une image
    */
   getImageUrl(fileName: string): string {
-    return `${this.baseUrl}/files/${fileName}`;
+    return `${this.baseUrl}/files/images/${fileName}`;
   }
 
   /**
-   * Supprime un fichier
+   * Supprime un fichier (non implémenté côté API pour l'instant)
    */
   deleteFile(fileName: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/files/${fileName}`)
+    return this.http.delete<void>(`${this.baseUrl}/files/images/${fileName}`)
       .pipe(
         catchError(this.handleError)
       );
@@ -88,9 +118,22 @@ export class FileService {
       );
   }
 
-  /**
-   * Gestion des erreurs
-   */
+  private toAbsoluteUrl(url: string): string {
+    if (!url) {
+      return url;
+    }
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+      return url;
+    }
+    if (url.startsWith('/api/')) {
+      return `${this.baseUrl}${url.substring(4)}`;
+    }
+    if (url.startsWith('/')) {
+      return `${this.baseUrl}${url}`;
+    }
+    return `${this.baseUrl}/files/images/${url}`;
+  }
+
   private handleError(error: any): Observable<never> {
     let errorMessage = 'Une erreur est survenue lors de l\'opération sur le fichier';
 
@@ -105,6 +148,6 @@ export class FileService {
     }
 
     console.error('Erreur FileService:', errorMessage);
-    throw new Error(errorMessage);
+    return throwError(() => new Error(errorMessage));
   }
 }

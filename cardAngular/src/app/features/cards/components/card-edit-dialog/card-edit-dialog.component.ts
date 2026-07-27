@@ -21,9 +21,11 @@ export class CardEditDialogComponent implements OnInit {
   // Images
   selectedImages: File[] = [];
   existingImages: any[] = [];
+  galleryImages: { fileName: string; url: string }[] = [];
   previewUrls: string[] = [];
   isDragOver = false;
   isUploading = false;
+  isLoadingGallery = false;
 
   // Enums pour les selects
   cardTypes = Object.values(CardType);
@@ -80,6 +82,7 @@ export class CardEditDialogComponent implements OnInit {
     this.initializeForm();
     this.setupCardTypeListener();
     this.loadAvailableEffectsAndConditions();
+    this.loadGalleryImages();
     if (this.isEditMode) {
       this.loadCardData();
     }
@@ -206,6 +209,15 @@ export class CardEditDialogComponent implements OnInit {
 
       // Charger les données sans marquer le formulaire comme modifié
       this.cardForm.patchValue(cardData, { emitEvent: false });
+
+      // Afficher l'image courante dans l'onglet Images
+      if (this.data.card.imageUrl) {
+        const url = this.data.card.imageUrl;
+        const fileName = url.substring(url.lastIndexOf('/') + 1) || 'image';
+        this.existingImages = [{ fileName, url }];
+      } else {
+        this.existingImages = [];
+      }
 
       // Forcer la mise à jour du champ cardType si nécessaire
       if (cardData.cardType) {
@@ -598,33 +610,6 @@ export class CardEditDialogComponent implements OnInit {
   }
 
   private saveCardWithNewImage(formValue: any): void {
-    // Valider que les champs essentiels sont présents
-    if (!formValue.name || !formValue.cardType || !formValue.elementType) {
-      this.snackBar.open('Veuillez remplir tous les champs obligatoires', 'Fermer', { duration: 3000 });
-      this.markFormGroupTouched();
-      return;
-    }
-
-    // Si c'est une carte Monstre, vérifier les champs spécifiques
-    if (formValue.cardType === CardType.MONSTRE) {
-      if (!formValue.monsterType || formValue.attackPoints === null || formValue.attackPoints === undefined ||
-          formValue.defensePoints === null || formValue.defensePoints === undefined ||
-          formValue.hitPoints == null || formValue.hitPoints === undefined || formValue.hitPoints < 1 ||
-          formValue.level == null || formValue.level === undefined || formValue.level < 1 || formValue.level > 4 ||
-          formValue.manaValue == null || formValue.manaValue === undefined || formValue.manaValue < 1) {
-        this.snackBar.open('Veuillez remplir tous les champs obligatoires pour une carte Monstre (level 1-4, PV >= 1 et coût mana >= 1)', 'Fermer', { duration: 3000 });
-        this.markFormGroupTouched();
-        return;
-      }
-    }
-    if (formValue.cardType === CardType.MAGIC) {
-      if (formValue.manaValue == null || formValue.manaValue === undefined || formValue.manaValue < 1) {
-        this.snackBar.open('Veuillez renseigner un coût en mana (>= 1) pour une carte Magic', 'Fermer', { duration: 3000 });
-        this.markFormGroupTouched();
-        return;
-      }
-    }
-
     // Vérifier qu'on a bien une carte existante avec un ID
     if (!this.data.card?.id) {
       this.snackBar.open('Erreur: carte non trouvée', 'Fermer', { duration: 3000 });
@@ -642,72 +627,41 @@ export class CardEditDialogComponent implements OnInit {
     // Uploader l'image (l'endpoint met automatiquement à jour l'imageUrl de la carte)
     this.cardService.uploadCardImage(this.data.card.id, this.selectedImages[0]).subscribe({
       next: (uploadResult) => {
-        console.log('📤 Réponse upload:', uploadResult);
-        
-        // Récupérer l'URL de l'image depuis la réponse
-        // La réponse contient: { card: Card, imageUrl: string, fileName: string }
         const imageUrl = uploadResult.imageUrl || (uploadResult.card && uploadResult.card.imageUrl);
-        
-        console.log('🖼️ URL image récupérée:', imageUrl);
-        
+
         if (!imageUrl) {
-          console.error('❌ Aucune URL d\'image dans la réponse');
           this.isUploading = false;
           this.snackBar.open('Erreur: URL d\'image non trouvée dans la réponse', 'Fermer', { duration: 3000 });
           return;
         }
-        
-        // Récupérer la carte mise à jour (soit depuis la réponse, soit utiliser les données du formulaire)
-        const updatedCard = uploadResult.card || this.data.card;
 
-        // Préparer les tags
-        let tags: string[] = [];
-        if (formValue.tags) {
-          if (Array.isArray(formValue.tags)) {
-            tags = formValue.tags.filter((tag: any) => tag && String(tag).trim().length > 0).map((tag: any) => String(tag).trim());
-          } else if (typeof formValue.tags === 'string') {
-            tags = formValue.tags.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag.length > 0);
-          }
+        this.cardForm.patchValue({ imageUrl }, { emitEvent: false });
+        this.existingImages = [{
+          fileName: this.selectedImages[0].name,
+          url: imageUrl
+        }];
+        this.selectedImages = [];
+        this.previewUrls = [];
+        this.isUploading = false;
+        this.loadGalleryImages();
+
+        // Si le formulaire n'a pas d'autres modifications, pas besoin d'updateCard complet
+        if (!this.cardForm.dirty) {
+          this.snackBar.open('Image mise à jour', 'Fermer', { duration: 3000 });
+          this.dialogRef.close({
+            card: uploadResult.card || { ...this.data.card, imageUrl },
+            actions: formValue.actions || [],
+            conditions: formValue.conditions || [],
+            images: this.existingImages,
+            effectIds: this.selectedEffectIds,
+            skipUpdate: true
+          });
+          return;
         }
 
-        const effects = this.selectedEffectIds.map(id => ({ id }));
-
-        // Préparer les données en fonction du type de carte
-        const isNonMonster = formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.MANA;
-    const usesManaValue = formValue.cardType === CardType.MANA || formValue.cardType === CardType.MONSTRE || formValue.cardType === CardType.MAGIC;
-        const cardData: any = {
-          id: formValue.id,
-          name: formValue.name,
-          description: formValue.description || '',
-          cardType: formValue.cardType,
-          elementType: formValue.elementType,
-          imageUrl: imageUrl, // Utiliser la nouvelle URL d'image
-          tags: tags,
-          effects,
-          ...(isNonMonster ? {} : {
-            monsterType: formValue.monsterType,
-            attackPoints: formValue.attackPoints,
-            defensePoints: formValue.defensePoints,
-            hitPoints: formValue.hitPoints != null ? Number(formValue.hitPoints) : 1,
-            ...(formValue.level != null ? { level: Number(formValue.level) } : {})
-          }),
-          ...(usesManaValue && formValue.manaValue != null ? { manaValue: Number(formValue.manaValue) } : {})
-        };
-
-        console.log('📦 Données de carte à sauvegarder (avec nouvelle image):', cardData);
-
-        // Préparer le résultat avec la carte mise à jour et la nouvelle image
-        const result = {
-          card: cardData,
-          actions: formValue.actions || [],
-          conditions: formValue.conditions || [],
-          images: [{ fileName: this.selectedImages[0].name, url: imageUrl }],
-          effectIds: this.selectedEffectIds
-        };
-
-        this.isUploading = false;
-        this.snackBar.open('Image modifiée et carte mise à jour', 'Fermer', { duration: 3000 });
-        this.dialogRef.close(result);
+        // Autres champs modifiés : sauvegarde complète avec la nouvelle imageUrl
+        this.saveCardWithOldMethod({ ...formValue, imageUrl });
+        this.snackBar.open('Image et carte mises à jour', 'Fermer', { duration: 3000 });
       },
       error: (error) => {
         console.error('❌ Erreur lors de l\'upload de l\'image:', error);
@@ -944,16 +898,23 @@ export class CardEditDialogComponent implements OnInit {
 
     this.cardService.uploadCardImage(cardId, file).subscribe({
       next: (result) => {
-        // Ajouter l'image à la liste des images existantes
-        this.existingImages.push({
-          fileName: file.name,
-          url: result.imageUrl || result.url || URL.createObjectURL(file)
-        });
+        const imageUrl = result.imageUrl || result.url;
+        this.existingImages = [{
+          fileName: result.fileName || file.name,
+          url: imageUrl || URL.createObjectURL(file)
+        }];
+        if (imageUrl) {
+          this.cardForm.patchValue({ imageUrl }, { emitEvent: false });
+          if (this.data.card) {
+            this.data.card.imageUrl = imageUrl;
+          }
+        }
 
         this.selectedImages = [];
         this.previewUrls = [];
         this.isUploading = false;
-        this.snackBar.open('Image uploadée avec succès', 'Fermer', { duration: 3000 });
+        this.loadGalleryImages();
+        this.snackBar.open('Image mise à jour (sans resauvegarder la carte)', 'Fermer', { duration: 3000 });
       },
       error: (error) => {
         console.error('❌ Erreur upload image carte:', error);
@@ -965,7 +926,55 @@ export class CardEditDialogComponent implements OnInit {
 
   removeExistingImage(index: number): void {
     this.existingImages.splice(index, 1);
-    this.snackBar.open('Image supprimée', 'Fermer', { duration: 2000 });
+    this.cardForm.patchValue({ imageUrl: '' }, { emitEvent: true });
+    this.snackBar.open('Image retirée de la carte (fichier conservé sur le serveur)', 'Fermer', { duration: 2500 });
+  }
+
+  loadGalleryImages(): void {
+    this.isLoadingGallery = true;
+    this.fileService.listImages().subscribe({
+      next: (images) => {
+        this.galleryImages = images || [];
+        this.isLoadingGallery = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.galleryImages = [];
+        this.isLoadingGallery = false;
+      }
+    });
+  }
+
+  selectGalleryImage(image: { fileName: string; url: string }): void {
+    this.existingImages = [{ fileName: image.fileName, url: image.url }];
+    this.cardForm.patchValue({ imageUrl: image.url }, { emitEvent: true });
+    this.selectedImages = [];
+    this.previewUrls = [];
+
+    if (this.isEditMode && this.data.card?.id) {
+      this.isUploading = true;
+      this.cardService.updateCardImageUrl(this.data.card.id, image.url).subscribe({
+        next: (card) => {
+          if (this.data.card) {
+            this.data.card.imageUrl = card.imageUrl || image.url;
+          }
+          this.isUploading = false;
+          this.snackBar.open('Image réutilisée et assignée à la carte', 'Fermer', { duration: 3000 });
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.isUploading = false;
+          this.snackBar.open('Erreur lors de l\'assignation de l\'image', 'Fermer', { duration: 3000 });
+        }
+      });
+    } else {
+      this.snackBar.open('Image sélectionnée pour la nouvelle carte', 'Fermer', { duration: 2500 });
+    }
+  }
+
+  isGalleryImageSelected(image: { fileName: string; url: string }): boolean {
+    const current = this.cardForm.get('imageUrl')?.value || this.existingImages[0]?.url || '';
+    return !!current && (current === image.url || current.endsWith('/' + image.fileName));
   }
 
   uploadAllImages(): void {
@@ -981,18 +990,25 @@ export class CardEditDialogComponent implements OnInit {
       if (this.isEditMode && this.data.card?.id) {
         this.cardService.uploadCardImage(this.data.card.id, file).subscribe({
           next: (result) => {
-            this.existingImages.push({
-              fileName: file.name,
-              url: result.imageUrl || result.url || URL.createObjectURL(file)
-            });
+            const imageUrl = result.imageUrl || result.url;
+            this.existingImages = [{
+              fileName: result.fileName || file.name,
+              url: imageUrl || URL.createObjectURL(file)
+            }];
+            if (imageUrl) {
+              this.cardForm.patchValue({ imageUrl }, { emitEvent: false });
+              if (this.data.card) {
+                this.data.card.imageUrl = imageUrl;
+              }
+            }
             uploadCount++;
 
             if (uploadCount === totalImages) {
-              // Toutes les images sont uploadées
               this.selectedImages = [];
               this.previewUrls = [];
               this.isUploading = false;
-              this.snackBar.open(`${totalImages} image(s) uploadée(s) avec succès`, 'Fermer', { duration: 3000 });
+              this.loadGalleryImages();
+              this.snackBar.open('Image mise à jour', 'Fermer', { duration: 3000 });
             }
           },
           error: (error) => {
@@ -1006,23 +1022,24 @@ export class CardEditDialogComponent implements OnInit {
         this.fileService.uploadFile(file).subscribe({
           next: (result) => {
             if (result.success && result.file) {
-              this.existingImages.push({
+              this.existingImages = [{
                 fileName: result.file.fileName,
-                url: this.fileService.getImageUrl(result.file.fileName)
-              });
+                url: result.file.url || this.fileService.getImageUrl(result.file.fileName)
+              }];
+              this.cardForm.patchValue({ imageUrl: this.existingImages[0].url }, { emitEvent: true });
               uploadCount++;
 
               if (uploadCount === totalImages) {
-                // Toutes les images sont uploadées
                 this.selectedImages = [];
                 this.previewUrls = [];
                 this.isUploading = false;
-                this.snackBar.open(`${totalImages} image(s) uploadée(s) avec succès`, 'Fermer', { duration: 3000 });
+                this.loadGalleryImages();
+                this.snackBar.open('Image uploadée', 'Fermer', { duration: 3000 });
               }
             }
           },
           error: (error) => {
-            console.error('Erreur upload image', index + 1, ':', error);
+            console.error(`❌ Erreur upload image ${index + 1}:`, error);
             this.isUploading = false;
             this.snackBar.open(`Erreur lors de l'upload de l'image ${index + 1}`, 'Fermer', { duration: 3000 });
           }

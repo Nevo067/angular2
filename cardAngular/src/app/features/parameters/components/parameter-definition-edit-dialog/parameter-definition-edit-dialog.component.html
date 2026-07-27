@@ -54,6 +54,11 @@
         <textarea matInput formControlName="description" rows="3" placeholder="Description du paramètre"></textarea>
       </mat-form-field>
 
+      <mat-checkbox formControlName="allowMultiple" class="allow-multiple-checkbox">
+        Plusieurs valeurs autorisées
+      </mat-checkbox>
+      <div class="hint-text">Si coché, ce paramètre pourra contenir une liste de valeurs du même type.</div>
+
       <div *ngIf="isEnum && isEditMode" class="options-section">
         <div class="options-header">
           <h4>Valeurs de l’énumération</h4>

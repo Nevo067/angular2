@@ -116,12 +116,35 @@ export class CardService extends BaseApiService {
     // C'est la seule façon de garantir que le Content-Type est correctement défini
     return this.http.post<any>(`${this.baseUrl}${this.endpoint}/${cardId}/upload-image`, formData).pipe(
       map(response => {
-        // Corriger l'URL de l'image dans la réponse si elle existe
         if (response && response.imageUrl) {
           response.imageUrl = this.fixImageUrl(response.imageUrl);
         }
+        // Compat : ancienne API renvoyait { card }, la nouvelle renvoie cardId + imageUrl
+        if (response && !response.card && response.cardId) {
+          response.card = { id: response.cardId, imageUrl: response.imageUrl, name: response.name };
+        } else if (response?.card) {
+          response.card = this.fixCardImageUrl(response.card);
+        }
         return response;
       })
+    );
+  }
+
+  /**
+   * Assigne une URL d'image existante à une carte (sans nouvel upload)
+   */
+  updateCardImageUrl(cardId: number, imageUrl: string): Observable<Card> {
+    // Le backend attend text/plain avec l'URL relative ou absolue
+    const relativeUrl = imageUrl.includes('/files/images/')
+      ? '/api/files/images/' + imageUrl.substring(imageUrl.lastIndexOf('/') + 1)
+      : imageUrl;
+
+    return this.http.put<Card>(
+      `${this.baseUrl}${this.endpoint}/${cardId}/image`,
+      relativeUrl,
+      { headers: new HttpHeaders({ 'Content-Type': 'text/plain' }) }
+    ).pipe(
+      map(card => this.fixCardImageUrl(card))
     );
   }
 

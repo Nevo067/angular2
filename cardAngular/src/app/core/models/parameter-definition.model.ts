@@ -6,6 +6,7 @@ export interface ParameterDefinitionDTO {
   label: string;
   valueType: ParameterValueType;
   description?: string;
+  allowMultiple?: boolean;
 }
 
 

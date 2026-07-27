@@ -1,11 +1,20 @@
 import { Component, EventEmitter, Input, OnInit, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { ActionParameterValueDTO, ConditionParameterValueDTO, EffectParameterValueDTO, EnumOptionDTO, ParameterDefinitionDTO, ParameterValueType } from '../../../core/models';
+import {
+  ActionParameterValueDTO,
+  ConditionParameterValueDTO,
+  EffectParameterValueDTO,
+  EnumOptionDTO,
+  ParameterDefinitionDTO,
+  ParameterValueEntryDTO,
+  ParameterValueType
+} from '../../../core/models';
 import { ParameterDefinitionService } from '../../../core/services';
 import { ReactiveFormsModule } from '@angular/forms';
 
 type OwnerType = 'action' | 'condition' | 'effect';
+type ParamValueDTO = ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO;
 
 @Component({
   selector: 'app-parameter-editor',
@@ -17,12 +26,12 @@ type OwnerType = 'action' | 'condition' | 'effect';
 export class ParameterEditorComponent implements OnInit, OnChanges {
   @Input() ownerType: OwnerType = 'action';
   @Input() ownerId!: number;
-  @Input() effectId?: number; // Requis si ownerType === 'effect'
-  @Input() actionId?: number; // Requis si ownerType === 'effect'
+  @Input() effectId?: number;
+  @Input() actionId?: number;
   @Input() definitions: ParameterDefinitionDTO[] = [];
-  @Input() currentValues: (ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO)[] = [];
+  @Input() currentValues: ParamValueDTO[] = [];
 
-  @Output() save = new EventEmitter<(ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO)[]>();
+  @Output() save = new EventEmitter<ParamValueDTO[]>();
   @Output() remove = new EventEmitter<number>();
 
   form!: FormGroup;
@@ -57,7 +66,6 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
       return;
     }
 
-    // Si les définitions changent réellement, on réinitialise aussi le cache d'options.
     if (defsChangedMeaningfully) {
       this.optionsByCode.clear();
     }
@@ -72,31 +80,58 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
     return this.form.get('items') as FormArray;
   }
 
+  valuesArray(i: number): FormArray {
+    return this.items.at(i).get('values') as FormArray;
+  }
+
+  isMulti(def: ParameterDefinitionDTO | undefined): boolean {
+    return !!def?.allowMultiple;
+  }
+
+  private groupValuesByCode(): Map<string, ParamValueDTO[]> {
+    const map = new Map<string, ParamValueDTO[]>();
+    for (const v of this.currentValues ?? []) {
+      const code = v.parameterDefinitionCode;
+      if (!map.has(code)) {
+        map.set(code, []);
+      }
+      map.get(code)!.push(v);
+    }
+    for (const [, list] of map) {
+      list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    }
+    return map;
+  }
+
   private initItems(): void {
-    const mapExisting = new Map(this.currentValues.map(v => [v.parameterDefinitionCode, v]));
-    
-    // Charger les options pour tous les paramètres (pas seulement ENUM)
+    const byCode = this.groupValuesByCode();
+
     for (const def of this.definitions) {
       this.loadOptions(def.code);
     }
-    
+
     for (const def of this.definitions) {
-      const existing = mapExisting.get(def.code) as any;
-      
-      // Pour les STRING avec options : mapper enumOptionCode vers valueString si présent
+      const existingList = byCode.get(def.code) ?? [];
+      const existing = existingList[0] as any;
+      const enabled = existingList.length > 0;
+
       let initialValueString = existing?.valueString || null;
       let initialEnumOptionCode = existing?.enumOptionCode || null;
-      
+
       if (def.valueType === 'STRING' && existing?.enumOptionCode && !existing?.valueString) {
-        // Si on a enumOptionCode mais pas valueString, utiliser enumOptionCode comme valueString
         initialValueString = existing.enumOptionCode;
       } else if (def.valueType === 'STRING' && existing?.valueString && !existing?.enumOptionCode) {
-        // Si on a valueString mais pas enumOptionCode, essayer de matcher avec les options
         initialEnumOptionCode = existing.valueString;
       }
-      
+
+      const valuesFa = this.fb.array(
+        existingList.length > 0
+          ? existingList.map(row => this.createValueGroup(def, row))
+          : [this.createValueGroup(def, null)]
+      );
+
       const group = this.fb.group({
-        enabled: [!!existing],
+        enabled: [enabled],
         parameterDefinitionCode: [def.code, Validators.required],
         valueString: [initialValueString],
         valueNumber: [
@@ -104,7 +139,8 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
             ? existing.valueNumber
             : null
         ],
-        enumOptionCode: [initialEnumOptionCode]
+        enumOptionCode: [initialEnumOptionCode],
+        values: valuesFa
       });
       this.applyValidators(group, def.valueType, def.code);
       this.items.push(group);
@@ -114,15 +150,46 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
     this.lastValuesSignature = this.getValuesSignature(this.currentValues);
   }
 
-  private getDefinitionsSignature(defs: ParameterDefinitionDTO[]): string {
-    // Signature stable pour éviter les rebuilds causés par de nouvelles références de tableau.
-    return defs.map(d => `${d.code}|${d.valueType}|${d.label ?? ''}`).join('||');
+  private createValueGroup(def: ParameterDefinitionDTO, row: ParamValueDTO | null): FormGroup {
+    const anyRow = row as any;
+    let valueString = anyRow?.valueString ?? null;
+    let enumOptionCode = anyRow?.enumOptionCode ?? null;
+    if (def.valueType === 'STRING' && anyRow?.enumOptionCode && !anyRow?.valueString) {
+      valueString = anyRow.enumOptionCode;
+    } else if (def.valueType === 'STRING' && anyRow?.valueString && !anyRow?.enumOptionCode) {
+      enumOptionCode = anyRow.valueString;
+    }
+    return this.fb.group({
+      valueString: [valueString],
+      valueNumber: [
+        anyRow != null && anyRow.valueNumber !== null && anyRow.valueNumber !== undefined
+          ? anyRow.valueNumber
+          : null
+      ],
+      enumOptionCode: [enumOptionCode]
+    });
   }
 
-  private getValuesSignature(
-    values: (ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO)[]
-  ): string {
-    // On inclut enabled implicite via présence/absence + les valeurs stockées.
+  addValue(i: number, def: ParameterDefinitionDTO): void {
+    this.valuesArray(i).push(this.createValueGroup(def, null));
+  }
+
+  removeValue(i: number, valueIndex: number): void {
+    const fa = this.valuesArray(i);
+    if (fa.length <= 1) {
+      fa.at(0).patchValue({ valueString: null, valueNumber: null, enumOptionCode: null });
+      return;
+    }
+    fa.removeAt(valueIndex);
+  }
+
+  private getDefinitionsSignature(defs: ParameterDefinitionDTO[]): string {
+    return defs
+      .map(d => `${d.code}|${d.valueType}|${d.label ?? ''}|${d.allowMultiple ? 1 : 0}`)
+      .join('||');
+  }
+
+  private getValuesSignature(values: ParamValueDTO[]): string {
     return values
       .map(v => {
         const anyV: any = v as any;
@@ -130,7 +197,8 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
           v.parameterDefinitionCode ?? '',
           anyV.valueString ?? '',
           anyV.valueNumber ?? '',
-          anyV.enumOptionCode ?? ''
+          anyV.enumOptionCode ?? '',
+          anyV.sortOrder ?? ''
         ].join('|');
       })
       .sort()
@@ -141,16 +209,6 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
     group.get('valueString')!.clearValidators();
     group.get('valueNumber')!.clearValidators();
     group.get('enumOptionCode')!.clearValidators();
-
-    const enabled = group.get('enabled')!.value;
-    if (!enabled) {
-      group.get('valueString')!.updateValueAndValidity();
-      group.get('valueNumber')!.updateValueAndValidity();
-      group.get('enumOptionCode')!.updateValueAndValidity();
-      return;
-    }
-
-    // Valeurs optionnelles côté UI : chaîne vide, 0 par défaut pour les nombres, ENUM défaut côté payload / serveur
     group.get('valueString')!.updateValueAndValidity();
     group.get('valueNumber')!.updateValueAndValidity();
     group.get('enumOptionCode')!.updateValueAndValidity();
@@ -161,6 +219,15 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
     const enabled = group.get('enabled')!.value;
     if (!enabled) {
       group.patchValue({ valueString: null, valueNumber: null, enumOptionCode: null });
+      const fa = this.valuesArray(i);
+      while (fa.length > 1) {
+        fa.removeAt(fa.length - 1);
+      }
+      if (fa.length === 1) {
+        fa.at(0).patchValue({ valueString: null, valueNumber: null, enumOptionCode: null });
+      }
+    } else if (this.isMulti(def) && this.valuesArray(i).length === 0) {
+      this.valuesArray(i).push(this.createValueGroup(def, null));
     }
     this.applyValidators(group, def.valueType, def.code);
   }
@@ -178,7 +245,6 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
     });
   }
 
-  /** Après chargement des options : pré-sélectionner la première valeur pour les ENUM encore vides. */
   private applyEnumDefaultAfterOptionsLoaded(defCode: string): void {
     const opts = this.optionsByCode.get(defCode);
     if (!opts?.length || !this.form) {
@@ -193,9 +259,18 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
       if (!g.get('enabled')?.value) {
         return;
       }
-      const cur = g.get('enumOptionCode')?.value;
-      if (cur == null || cur === '') {
-        g.patchValue({ enumOptionCode: opts[0].code }, { emitEvent: false });
+      if (this.isMulti(def)) {
+        this.valuesArray(idx).controls.forEach(vc => {
+          const cur = vc.get('enumOptionCode')?.value;
+          if (cur == null || cur === '') {
+            vc.patchValue({ enumOptionCode: opts[0].code }, { emitEvent: false });
+          }
+        });
+      } else {
+        const cur = g.get('enumOptionCode')?.value;
+        if (cur == null || cur === '') {
+          g.patchValue({ enumOptionCode: opts[0].code }, { emitEvent: false });
+        }
       }
     });
   }
@@ -206,109 +281,113 @@ export class ParameterEditorComponent implements OnInit, OnChanges {
   }
 
   submit(): void {
-    // Marquer tous les champs comme touchés pour afficher les erreurs
     this.items.controls.forEach(control => {
       control.markAllAsTouched();
     });
 
-    // Vérifier si le formulaire est valide
     if (this.form.valid) {
-      const payload = this.getCurrentValues();
-      if (payload.length > 0) {
-        console.log('💾 Sauvegarde des paramètres:', payload);
-        this.save.emit(payload);
-      } else {
-        console.log('ℹ️ Aucun paramètre activé à sauvegarder');
-        // Émettre quand même un tableau vide pour indiquer qu'il n'y a rien à sauvegarder
-        this.save.emit([]);
-      }
-    } else {
-      console.error('❌ Formulaire invalide, impossible de sauvegarder');
-      // Trouver les erreurs et les afficher
-      this.items.controls.forEach((control, index) => {
-        if (control.invalid) {
-          const errors = control.errors;
-          console.error(`Erreur pour le paramètre ${index}:`, errors);
-        }
-      });
+      this.save.emit(this.getCurrentValues());
     }
   }
 
-  // Méthode publique pour récupérer les valeurs actuelles du formulaire sans émettre l'événement
-  getCurrentValues(): (ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO)[] {
+  getCurrentValues(): ParamValueDTO[] {
     return this.items.controls
       .map((g, index) => {
         const def = this.definitions[index];
         const v = g.value;
         if (!v.enabled) return null;
-        
-        const hasOpts = this.hasOptions(def.code);
-        
-        // Base payload commun
-        const basePayload: any = {
-          parameterDefinitionCode: v.parameterDefinitionCode,
-          valueString: null,
-          valueNumber: null,
-          enumOptionCode: null
-        };
-        
-        // Pour les paramètres d'effets, ajouter effectId et actionId
-        if (this.ownerType === 'effect') {
-          if (this.effectId === undefined || this.actionId === undefined) {
-            console.error('effectId and actionId are required for effect parameters');
-            return null;
-          }
-          basePayload.effectId = this.effectId;
-          basePayload.actionId = this.actionId;
-        }
-        
-        // Pour les STRING avec options : sauvegarder dans valueString ET enumOptionCode
-        if (def.valueType === 'STRING' && hasOpts) {
-          const selectedOptionCode = v.valueString || v.enumOptionCode;
-          const str =
-            selectedOptionCode != null && String(selectedOptionCode).trim() !== ''
-              ? String(selectedOptionCode)
-              : '';
-          basePayload.valueString = str;
-          basePayload.enumOptionCode = str || null;
-          return basePayload;
-        }
 
-        // Pour les ENUM : défaut = première option si rien de choisi
-        if (def.valueType === 'ENUM') {
-          const opts = this.optionsByCode.get(def.code) ?? [];
-          let code = v.enumOptionCode as string | null;
-          if ((code == null || code === '') && opts.length > 0) {
-            code = opts[0].code;
-          }
-          basePayload.enumOptionCode = code ?? null;
-          return basePayload;
+        if (this.isMulti(def)) {
+          return this.buildMultiPayload(def, v.values ?? []);
         }
-
-        // STRING sans options : chaîne vide si absent
-        if (def.valueType === 'STRING') {
-          const s = v.valueString;
-          basePayload.valueString = s != null ? String(s) : '';
-          return basePayload;
-        }
-
-        // NUMBER : 0 si vide
-        if (def.valueType === 'NUMBER') {
-          const n = v.valueNumber;
-          if (n === null || n === undefined || n === '') {
-            basePayload.valueNumber = 0;
-          } else {
-            basePayload.valueNumber = typeof n === 'number' ? n : Number(n);
-          }
-          return basePayload;
-        }
-
-        basePayload.valueString = v.valueString ?? null;
-        basePayload.valueNumber = v.valueNumber ?? null;
-        return basePayload;
+        return this.buildSinglePayload(def, v);
       })
-      .filter((v: any) => v !== null) as (ActionParameterValueDTO | ConditionParameterValueDTO | EffectParameterValueDTO)[];
+      .filter((v: any) => v !== null) as ParamValueDTO[];
+  }
+
+  private attachOwnerFields(base: any): any | null {
+    if (this.ownerType === 'effect') {
+      if (this.effectId === undefined || this.actionId === undefined) {
+        console.error('effectId and actionId are required for effect parameters');
+        return null;
+      }
+      base.effectId = this.effectId;
+      base.actionId = this.actionId;
+    }
+    return base;
+  }
+
+  private entryFromRaw(def: ParameterDefinitionDTO, raw: any): ParameterValueEntryDTO {
+    const hasOpts = this.hasOptions(def.code);
+    const entry: ParameterValueEntryDTO = {
+      valueString: null,
+      valueNumber: null,
+      enumOptionCode: null
+    };
+
+    if (def.valueType === 'STRING' && hasOpts) {
+      const selectedOptionCode = raw.valueString || raw.enumOptionCode;
+      const str =
+        selectedOptionCode != null && String(selectedOptionCode).trim() !== ''
+          ? String(selectedOptionCode)
+          : '';
+      entry.valueString = str;
+      entry.enumOptionCode = str || null;
+      return entry;
+    }
+
+    if (def.valueType === 'ENUM') {
+      const opts = this.optionsByCode.get(def.code) ?? [];
+      let code = raw.enumOptionCode as string | null;
+      if ((code == null || code === '') && opts.length > 0) {
+        code = opts[0].code;
+      }
+      entry.enumOptionCode = code ?? null;
+      return entry;
+    }
+
+    if (def.valueType === 'STRING') {
+      const s = raw.valueString;
+      entry.valueString = s != null ? String(s) : '';
+      return entry;
+    }
+
+    if (def.valueType === 'NUMBER') {
+      const n = raw.valueNumber;
+      if (n === null || n === undefined || n === '') {
+        entry.valueNumber = 0;
+      } else {
+        entry.valueNumber = typeof n === 'number' ? n : Number(n);
+      }
+      return entry;
+    }
+
+    entry.valueString = raw.valueString ?? null;
+    entry.valueNumber = raw.valueNumber ?? null;
+    return entry;
+  }
+
+  private buildSinglePayload(def: ParameterDefinitionDTO, raw: any): ParamValueDTO | null {
+    const entry = this.entryFromRaw(def, raw);
+    const basePayload: any = {
+      parameterDefinitionCode: def.code,
+      valueString: entry.valueString ?? null,
+      valueNumber: entry.valueNumber ?? null,
+      enumOptionCode: entry.enumOptionCode ?? null
+    };
+    return this.attachOwnerFields(basePayload);
+  }
+
+  private buildMultiPayload(def: ParameterDefinitionDTO, rawValues: any[]): ParamValueDTO | null {
+    const values = (rawValues ?? []).map(r => this.entryFromRaw(def, r));
+    const first = values[0];
+    const basePayload: any = {
+      parameterDefinitionCode: def.code,
+      valueString: first?.valueString ?? null,
+      valueNumber: first?.valueNumber ?? null,
+      enumOptionCode: first?.enumOptionCode ?? null,
+      values
+    };
+    return this.attachOwnerFields(basePayload);
   }
 }
-
-

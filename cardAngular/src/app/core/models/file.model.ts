@@ -3,9 +3,9 @@
  */
 export interface FileUploadResponse {
   fileName: string;
-  originalName: string;
-  size: number;
-  mimeType: string;
+  originalName?: string;
+  size?: number;
+  mimeType?: string;
   url: string;
 }
 
@@ -14,8 +14,18 @@ export interface FileUploadResponse {
  */
 export interface UploadResponse {
   success: boolean;
-  message: string;
+  message?: string;
   file?: FileUploadResponse;
+  fileName?: string;
+  url?: string;
+}
+
+/**
+ * Entrée de la galerie d'images uploadées
+ */
+export interface GalleryImage {
+  fileName: string;
+  url: string;
 }
 
 /**
