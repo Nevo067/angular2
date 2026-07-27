@@ -12,6 +12,7 @@ export interface ConditionCard {
   effects?: Effect[];
 }
 
+
 /**
  * Modèle pour créer une nouvelle condition
  */

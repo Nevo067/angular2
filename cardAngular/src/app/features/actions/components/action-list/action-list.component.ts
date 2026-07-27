@@ -3,13 +3,18 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs/operators';
-import { ActionCardService } from '../../../../core/services';
+import { ActionCardService, ParameterDefinitionService } from '../../../../core/services';
 import { ActionCard } from '../../../../core/models';
 import { DataTableComponent } from '../../../../shared/components';
 import { TableConfig, TableAction } from '../../../../shared/models';
 import { downloadJsonFile } from '../../../../shared/utils/download-json';
-import { serializeParameterValues } from '../../../../shared/utils/export-parameters';
+import {
+  attachParameterDefinitions,
+  EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+  serializeParameterValues
+} from '../../../../shared/utils/export-parameters';
 import { ActionEditDialogComponent } from '../action-edit-dialog/action-edit-dialog.component';
+import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-action-list',
@@ -97,6 +102,7 @@ export class ActionListComponent implements OnInit {
 
   constructor(
     private actionCardService: ActionCardService,
+    private parameterDefinitionService: ParameterDefinitionService,
     private dialog: MatDialog,
     private router: Router,
     private snackBar: MatSnackBar
@@ -110,17 +116,22 @@ export class ActionListComponent implements OnInit {
     this.exporting = true;
     this.snackBar.open('Export en cours...', 'Fermer', { duration: 2000 });
 
-    this.actionCardService
-      .getAllActionsWithParameters()
+    forkJoin({
+      list: this.actionCardService.getAllActionsWithParameters(),
+      parameterDefinitions: this.parameterDefinitionService.listDefinitions()
+    })
       .pipe(finalize(() => (this.exporting = false)))
       .subscribe({
-        next: (list) => {
-          const payload = {
-            exportVersion: '1.0',
-            exportType: 'actions' as const,
-            exportDate: new Date().toISOString(),
-            items: list.map((a) => this.mapActionForExport(a))
-          };
+        next: ({ list, parameterDefinitions }) => {
+          const payload = attachParameterDefinitions(
+            {
+              exportVersion: EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+              exportType: 'actions' as const,
+              exportDate: new Date().toISOString(),
+              items: list.map((a) => this.mapActionForExport(a))
+            },
+            parameterDefinitions
+          );
           downloadJsonFile(payload, 'actions_export');
           this.snackBar.open(`Export réussi ! ${list.length} action(s)`, 'Fermer', { duration: 3000 });
         },

@@ -2,10 +2,14 @@ import { Component, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { ActionCardService, ConditionCardService } from '../../../../core/services';
+import { ActionCardService, ConditionCardService, ParameterDefinitionService } from '../../../../core/services';
 import { ActionCard, ConditionCard } from '../../../../core/models';
 import { downloadJsonFile } from '../../../../shared/utils/download-json';
-import { serializeParameterValues } from '../../../../shared/utils/export-parameters';
+import {
+  attachParameterDefinitions,
+  EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+  serializeParameterValues
+} from '../../../../shared/utils/export-parameters';
 import { DataTableComponent } from '../../../../shared/components';
 import { TableConfig, TableAction } from '../../../../shared/models';
 import { ConditionEditDialogComponent } from '../condition-edit-dialog/condition-edit-dialog.component';
@@ -117,6 +121,7 @@ export class ConditionListComponent implements OnInit {
   constructor(
     private conditionCardService: ConditionCardService,
     private actionCardService: ActionCardService,
+    private parameterDefinitionService: ParameterDefinitionService,
     private dialog: MatDialog,
     private router: Router,
     private snackBar: MatSnackBar
@@ -140,25 +145,29 @@ export class ConditionListComponent implements OnInit {
 
     forkJoin({
       conditions: of([...this.conditions]),
-      actionsWithParameters: this.actionCardService.getAllActionsWithParameters()
+      actionsWithParameters: this.actionCardService.getAllActionsWithParameters(),
+      parameterDefinitions: this.parameterDefinitionService.listDefinitions()
     })
       .pipe(finalize(() => (this.exporting = false)))
       .subscribe({
-        next: ({ conditions, actionsWithParameters }) => {
+        next: ({ conditions, actionsWithParameters, parameterDefinitions }) => {
           const actionsById = new Map<number, ActionCard>();
           actionsWithParameters.forEach((a) => {
             if (a.id) {
               actionsById.set(a.id, a);
             }
           });
-          const payload = {
-            exportVersion: '1.0',
-            exportType: 'conditions' as const,
-            exportDate: new Date().toISOString(),
-            exportNote:
-              'Les valeurs de paramètres de liaison effet×condition (spécifiques à une carte et à un effet) ne sont pas dans cet export ; utiliser l\'export cartes ou l\'export effets. Chaque action listée inclut ses paramètres globaux (définition d\'action).',
-            items: conditions.map((c) => this.mapConditionForExport(c, actionsById))
-          };
+          const payload = attachParameterDefinitions(
+            {
+              exportVersion: EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+              exportType: 'conditions' as const,
+              exportDate: new Date().toISOString(),
+              exportNote:
+                'Les valeurs de paramètres de liaison effet×condition (spécifiques à une carte et à un effet) ne sont pas dans cet export ; utiliser l\'export cartes ou l\'export effets. Chaque action listée inclut ses paramètres globaux (définition d\'action).',
+              items: conditions.map((c) => this.mapConditionForExport(c, actionsById))
+            },
+            parameterDefinitions
+          );
           downloadJsonFile(payload, 'conditions_export');
           this.snackBar.open(`Export réussi ! ${conditions.length} condition(s)`, 'Fermer', { duration: 3000 });
         },

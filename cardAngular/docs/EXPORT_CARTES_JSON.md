@@ -6,15 +6,19 @@ L’export est déclenché depuis **Gestion des Cartes** via le bouton **Exporte
 
 | Champ           | Type   | Description |
 |-----------------|--------|-------------|
-| `exportVersion` | string | Version du schéma d’export (`1.2` avec contextualisation de `manaValue` via `manaValueRole`). |
+| `exportVersion` | string | Version du schéma d’export (`1.4` avec `parameterDefinitions` et multi-valeurs `values[]`). |
 | `exportDate`    | string | Date/heure ISO 8601 du moment de l’export. |
+| `parameterDefinitions` | array | (v1.4+) Catalogue des définitions : `code`, `label`, `valueType`, `allowMultiple`, `description`. |
 | `cards`         | array  | Liste des objets carte (voir ci-dessous). |
+
+Voir aussi [EXPORT_PARAMETRES_UNITY.md](./EXPORT_PARAMETRES_UNITY.md) pour la lecture des paramètres multi-valeurs côté Unity.
 
 ### Compatibilité des versions
 
 - **1.0** : champs carte sans `cardType`, `hitPoints`, `manaValue` explicites dans l’ancien format (certaines propriétés pouvaient être absentes).
 - **1.1** : inclut systématiquement `cardType`, `hitPoints` et `manaValue` (valeur `null` si non applicable).
 - **1.2** : ajoute `manaValueRole` pour expliciter l’interprétation de `manaValue` (`COST` pour Monstre/Magic, `VALUE` pour Mana).
+- **1.4** : ajoute `parameterDefinitions` (dont `allowMultiple`) ; les paramètres multi-valeurs utilisent le tableau `values[]` (voir [EXPORT_PARAMETRES_UNITY.md](./EXPORT_PARAMETRES_UNITY.md)).
 
 Les outils qui lisent l’export doivent ignorer les champs inconnus pour rester compatibles avec les futures versions.
 
@@ -55,7 +59,7 @@ Chaque effet contient notamment :
 | `conditionCards` | array  | Conditions avec éventuels `parameters`. |
 | `actions`        | array  | Actions avec éventuels `parameters` et paramètres par action dans la structure exportée. |
 
-Les paramètres reprennent les codes de définition et valeurs (`parameterDefinitionCode`, `valueString`, `valueNumber`, `enumOptionCode`).
+Les paramètres reprennent les codes de définition et valeurs (`parameterDefinitionCode`, `valueString`, `valueNumber`, `enumOptionCode`). En **v1.4**, plusieurs valeurs pour le même code sont regroupées dans `values[]` ; la première valeur est aussi dupliée en champs scalaires.
 
 ## Exemple minimal (v1.2)
 

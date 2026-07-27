@@ -6,10 +6,15 @@ import {
   ConditionCardService,
   ConditionParameterService,
   EffectParameterService,
-  EffectService
+  EffectService,
+  ParameterDefinitionService
 } from '../../../../core/services';
 import { ActionCard, Effect } from '../../../../core/models';
 import { downloadJsonFile } from '../../../../shared/utils/download-json';
+import {
+  attachParameterDefinitions,
+  EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS
+} from '../../../../shared/utils/export-parameters';
 import {
   buildEffectExportNode,
   collectConditionParameterKeysFromEffects,
@@ -166,6 +171,7 @@ export class EffectListComponent implements OnInit {
     private conditionCardService: ConditionCardService,
     private conditionParameterService: ConditionParameterService,
     private effectParameterService: EffectParameterService,
+    private parameterDefinitionService: ParameterDefinitionService,
     private dialog: MatDialog,
     private snackBar: MatSnackBar
   ) {}
@@ -182,8 +188,11 @@ export class EffectListComponent implements OnInit {
     this.exporting = true;
     this.snackBar.open('Export en cours...', 'Fermer', { duration: 2000 });
 
-    this.actionCardService.getAllActionsWithParameters().subscribe({
-      next: (actionsWithParameters) => {
+    forkJoin({
+      actionsWithParameters: this.actionCardService.getAllActionsWithParameters(),
+      parameterDefinitions: this.parameterDefinitionService.listDefinitions()
+    }).subscribe({
+      next: ({ actionsWithParameters, parameterDefinitions }) => {
         const actionsMap = new Map<number, ActionCard>();
         actionsWithParameters.forEach((a) => {
           if (a.id) {
@@ -198,14 +207,17 @@ export class EffectListComponent implements OnInit {
           loadEffectActionParametersMapForKeys(this.effectParameterService, keysAct)
         ])
           .then(([conditionParamsMap, effectParamsMap]) => {
-            const payload = {
-              exportVersion: '1.0',
-              exportType: 'effects' as const,
-              exportDate: new Date().toISOString(),
-              items: effects.map((e) =>
-                buildEffectExportNode(e, actionsMap, conditionParamsMap, effectParamsMap)
-              )
-            };
+            const payload = attachParameterDefinitions(
+              {
+                exportVersion: EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+                exportType: 'effects' as const,
+                exportDate: new Date().toISOString(),
+                items: effects.map((e) =>
+                  buildEffectExportNode(e, actionsMap, conditionParamsMap, effectParamsMap)
+                )
+              },
+              parameterDefinitions
+            );
             downloadJsonFile(payload, 'effects_export');
             this.snackBar.open(`Export réussi ! ${effects.length} effet(s)`, 'Fermer', { duration: 3000 });
           })

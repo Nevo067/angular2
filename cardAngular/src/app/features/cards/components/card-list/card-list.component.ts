@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { CardService, ActionCardService, ConditionCardService, ConditionParameterService, EffectParameterService } from '../../../../core/services';
+import { CardService, ActionCardService, ConditionCardService, ConditionParameterService, EffectParameterService, ParameterDefinitionService } from '../../../../core/services';
 import { Card, ActionCard, ParameterDefinitionDTO } from '../../../../core/models';
 import {
   buildEffectExportNode,
@@ -15,6 +15,10 @@ import {
   loadConditionParametersMapForKeys,
   loadEffectActionParametersMapForKeys
 } from '../../../../shared/utils/effect-export-node';
+import {
+  attachParameterDefinitions,
+  EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS
+} from '../../../../shared/utils/export-parameters';
 import { MonsterType, ElementType, CardType, CardTypeLabels } from '../../../../core/enums';
 import { DataTableComponent } from '../../../../shared/components';
 import { TableConfig, TableAction } from '../../../../shared/models';
@@ -216,6 +220,7 @@ export class CardListComponent implements OnInit {
     private conditionCardService: ConditionCardService,
     private conditionParameterService: ConditionParameterService,
     private effectParameterService: EffectParameterService,
+    private parameterDefinitionService: ParameterDefinitionService,
     private dialog: MatDialog,
     private snackBar: MatSnackBar
   ) {}
@@ -298,9 +303,10 @@ export class CardListComponent implements OnInit {
     // Récupérer toutes les cartes et toutes les actions avec paramètres en parallèle
     forkJoin({
       cards: this.cardService.getAllCards(),
-      actionsWithParameters: this.actionCardService.getAllActionsWithParameters()
+      actionsWithParameters: this.actionCardService.getAllActionsWithParameters(),
+      parameterDefinitions: this.parameterDefinitionService.listDefinitions()
     }).subscribe({
-      next: ({ cards, actionsWithParameters }) => {
+      next: ({ cards, actionsWithParameters, parameterDefinitions }) => {
         // Créer une Map actionId -> ActionCard avec paramètres
         const actionsMap = new Map<number, ActionCard>();
         actionsWithParameters.forEach(action => {
@@ -315,11 +321,14 @@ export class CardListComponent implements OnInit {
           this.loadEffectParameters(cards)
         ]).then(([conditionParamsMap, effectParamsMap]) => {
           // Transformer les cartes au format d'export avec les paramètres
-          const exportData = {
-            exportVersion: '1.3',
-            exportDate: new Date().toISOString(),
-            cards: cards.map(card => this.transformCardForExport(card, actionsMap, conditionParamsMap, effectParamsMap))
-          };
+          const exportData = attachParameterDefinitions(
+            {
+              exportVersion: EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
+              exportDate: new Date().toISOString(),
+              cards: cards.map(card => this.transformCardForExport(card, actionsMap, conditionParamsMap, effectParamsMap))
+            },
+            parameterDefinitions
+          );
 
           // Créer le fichier JSON et le télécharger
           this.downloadJsonFile(exportData, 'cartes_export');

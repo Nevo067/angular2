@@ -17,6 +17,18 @@ export interface ParameterExportRow {
   values?: ParameterExportEntry[];
 }
 
+/** Définition exportée pour consommation Unity / outils externes. */
+export interface ParameterDefinitionExportRow {
+  code: string;
+  label: string;
+  valueType: string;
+  allowMultiple: boolean;
+  description: string | null;
+}
+
+/** Version d'export incluant parameterDefinitions et values[] multi-valeurs. */
+export const EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS = '1.4';
+
 /** Entrée multi-valeur en entrée (alignée sur ParameterValueEntryDTO). */
 export type ParameterValueLikeEntry = {
   valueString?: string | null;
@@ -33,11 +45,50 @@ export type ParameterValueLike = {
   values?: ParameterValueLikeEntry[];
 };
 
+export type ParameterDefinitionLike = {
+  code: string;
+  label: string;
+  valueType: string;
+  allowMultiple?: boolean;
+  description?: string | null;
+};
+
 function toEntry(p: ParameterValueLike): ParameterExportEntry {
   return {
     valueString: p.valueString ?? null,
     valueNumber: p.valueNumber ?? null,
     enumOptionCode: p.enumOptionCode ?? null
+  };
+}
+
+/**
+ * Sérialise les définitions de paramètres pour l'export JSON.
+ */
+export function serializeParameterDefinitions(
+  defs: ParameterDefinitionLike[] | undefined | null
+): ParameterDefinitionExportRow[] {
+  if (!defs?.length) {
+    return [];
+  }
+  return defs.map(d => ({
+    code: d.code,
+    label: d.label,
+    valueType: d.valueType,
+    allowMultiple: d.allowMultiple === true,
+    description: d.description ?? null
+  }));
+}
+
+/**
+ * Ajoute parameterDefinitions à un payload d'export.
+ */
+export function attachParameterDefinitions<T extends Record<string, unknown>>(
+  payload: T,
+  defs: ParameterDefinitionLike[] | undefined | null
+): T & { parameterDefinitions: ParameterDefinitionExportRow[] } {
+  return {
+    ...payload,
+    parameterDefinitions: serializeParameterDefinitions(defs)
   };
 }
 
