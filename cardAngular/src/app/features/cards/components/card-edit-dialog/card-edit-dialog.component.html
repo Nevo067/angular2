@@ -225,6 +225,33 @@
               </mat-form-field>
             </div>
 
+            <div class="form-row" *ngIf="isWeaponCard">
+              <mat-form-field appearance="outline" class="half-width">
+                <mat-label>Coût en mana</mat-label>
+                <input matInput type="number" formControlName="manaValue" min="1" placeholder="Ex: 1, 2, 3">
+                <mat-hint>Mana nécessaire pour jouer cette carte Arme</mat-hint>
+                <mat-error *ngIf="hasError('manaValue', 'required')">
+                  {{ getErrorMessage('manaValue') }}
+                </mat-error>
+                <mat-error *ngIf="hasError('manaValue', 'min')">Minimum 1</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-row" *ngIf="usesManaValueCard">
+              <mat-form-field appearance="outline" class="half-width">
+                <mat-label>Rôle de la valeur mana</mat-label>
+                <mat-select formControlName="manaValueRole">
+                  <mat-option *ngFor="let role of manaValueRoles" [value]="role">
+                    {{ getManaValueRoleLabel(role) }}
+                  </mat-option>
+                </mat-select>
+                <mat-hint>COST = coût à payer, VALUE = mana fourni</mat-hint>
+                <mat-error *ngIf="hasError('manaValueRole', 'required')">
+                  {{ getErrorMessage('manaValueRole') }}
+                </mat-error>
+              </mat-form-field>
+            </div>
+
             <div class="form-row" *ngIf="isMonsterCard">
               <mat-form-field appearance="outline" class="half-width">
                 <mat-label>Points d'attaque</mat-label>

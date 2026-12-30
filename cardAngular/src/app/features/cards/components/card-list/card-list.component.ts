@@ -4,21 +4,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Observable, forkJoin } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { CardService, ActionCardService, ConditionCardService, ConditionParameterService, EffectParameterService, ParameterDefinitionService } from '../../../../core/services';
-import { Card, ActionCard, ParameterDefinitionDTO } from '../../../../core/models';
-import {
-  buildEffectExportNode,
-  collectConditionParameterKeysFromEffects,
-  collectEffectActionParameterKeysFromEffects,
-  loadConditionParametersMapForKeys,
-  loadEffectActionParametersMapForKeys
-} from '../../../../shared/utils/effect-export-node';
-import {
-  attachParameterDefinitions,
-  EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS
-} from '../../../../shared/utils/export-parameters';
+import { Observable } from 'rxjs';
+import { CardService, ActionCardService, ConditionCardService } from '../../../../core/services';
+import { Card } from '../../../../core/models';
+import { downloadJsonFile } from '../../../../shared/utils/download-json';
 import { MonsterType, ElementType, CardType, CardTypeLabels } from '../../../../core/enums';
 import { DataTableComponent } from '../../../../shared/components';
 import { TableConfig, TableAction } from '../../../../shared/models';
@@ -155,13 +144,11 @@ export class CardListComponent implements OnInit {
           if (value == null) {
             return '-';
           }
-          if (row.cardType === CardType.MONSTRE) {
+          const role = row.manaValueRole || (row.cardType === CardType.MANA ? 'VALUE' : 'COST');
+          if (role === 'COST') {
             return `Coût ${value}`;
           }
-          if (row.cardType === CardType.MAGIC) {
-            return `Coût ${value}`;
-          }
-          if (row.cardType === CardType.MANA) {
+          if (role === 'VALUE') {
             return `Valeur ${value}`;
           }
           return '-';
@@ -218,9 +205,6 @@ export class CardListComponent implements OnInit {
     private cardService: CardService,
     private actionCardService: ActionCardService,
     private conditionCardService: ConditionCardService,
-    private conditionParameterService: ConditionParameterService,
-    private effectParameterService: EffectParameterService,
-    private parameterDefinitionService: ParameterDefinitionService,
     private dialog: MatDialog,
     private snackBar: MatSnackBar
   ) {}
@@ -300,45 +284,11 @@ export class CardListComponent implements OnInit {
     this.exporting = true;
     this.snackBar.open('Export en cours...', 'Fermer', { duration: 2000 });
 
-    // Récupérer toutes les cartes et toutes les actions avec paramètres en parallèle
-    forkJoin({
-      cards: this.cardService.getAllCards(),
-      actionsWithParameters: this.actionCardService.getAllActionsWithParameters(),
-      parameterDefinitions: this.parameterDefinitionService.listDefinitions()
-    }).subscribe({
-      next: ({ cards, actionsWithParameters, parameterDefinitions }) => {
-        // Créer une Map actionId -> ActionCard avec paramètres
-        const actionsMap = new Map<number, ActionCard>();
-        actionsWithParameters.forEach(action => {
-          if (action.id) {
-            actionsMap.set(action.id, action);
-          }
-        });
-
-        // Récupérer les paramètres des conditions et des effets en parallèle
-        Promise.all([
-          this.loadConditionParameters(cards),
-          this.loadEffectParameters(cards)
-        ]).then(([conditionParamsMap, effectParamsMap]) => {
-          // Transformer les cartes au format d'export avec les paramètres
-          const exportData = attachParameterDefinitions(
-            {
-              exportVersion: EXPORT_VERSION_WITH_PARAMETER_DEFINITIONS,
-              exportDate: new Date().toISOString(),
-              cards: cards.map(card => this.transformCardForExport(card, actionsMap, conditionParamsMap, effectParamsMap))
-            },
-            parameterDefinitions
-          );
-
-          // Créer le fichier JSON et le télécharger
-          this.downloadJsonFile(exportData, 'cartes_export');
-          this.exporting = false;
-          this.snackBar.open(`Export réussi ! ${cards.length} carte(s) exportée(s)`, 'Fermer', { duration: 3000 });
-        }).catch(error => {
-          console.error('Erreur lors du chargement des paramètres:', error);
-          this.exporting = false;
-          this.snackBar.open('Erreur lors de l\'export des cartes', 'Fermer', { duration: 3000 });
-        });
+    this.cardService.exportCardsCatalog().subscribe({
+      next: (exportData) => {
+        downloadJsonFile(exportData, 'cartes_export');
+        this.exporting = false;
+        this.snackBar.open(`Export réussi ! ${exportData.cards.length} carte(s) exportée(s)`, 'Fermer', { duration: 3000 });
       },
       error: (error) => {
         console.error('Erreur lors de l\'export:', error);
@@ -346,62 +296,6 @@ export class CardListComponent implements OnInit {
         this.snackBar.open('Erreur lors de l\'export des cartes', 'Fermer', { duration: 3000 });
       }
     });
-  }
-
-  private async loadConditionParameters(cards: Card[]): Promise<Map<string, any[]>> {
-    const effects = cards.flatMap((c) => c.effects || []);
-    const keys = collectConditionParameterKeysFromEffects(effects);
-    return loadConditionParametersMapForKeys(this.conditionParameterService, keys);
-  }
-
-  private async loadEffectParameters(cards: Card[]): Promise<Map<string, any[]>> {
-    const effects = cards.flatMap((c) => c.effects || []);
-    const keys = collectEffectActionParameterKeysFromEffects(effects);
-    return loadEffectActionParametersMapForKeys(this.effectParameterService, keys);
-  }
-
-  private transformCardForExport(card: Card, actionsMap: Map<number, ActionCard>, conditionParamsMap: Map<string, any[]>, effectParamsMap: Map<string, any[]>): any {
-    return {
-      id: card.id,
-      name: card.name,
-      cardType: card.cardType ?? null,
-      monsterType: card.monsterType || '',
-      elementType: card.elementType || '',
-      tags: card.tags || [],
-      attackPoints: card.attackPoints ?? 0,
-      defensePoints: card.defensePoints ?? 0,
-      hitPoints: card.hitPoints ?? null,
-      level: card.level ?? null,
-      manaValue: card.manaValue ?? null,
-      manaValueRole: (card.cardType === CardType.MONSTRE || card.cardType === CardType.MAGIC) ? 'COST' : (card.cardType === CardType.MANA ? 'VALUE' : null),
-      effects: (card.effects || []).map((effect) =>
-        buildEffectExportNode(effect, actionsMap, conditionParamsMap, effectParamsMap)
-      ),
-      imageUrl: card.imageUrl || ''
-    };
-  }
-
-  private downloadJsonFile(data: any, filename: string): void {
-    // Créer le JSON avec indentation pour la lisibilité
-    const jsonString = JSON.stringify(data, null, 2);
-    const blob = new Blob([jsonString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-
-    // Créer un élément <a> temporaire pour déclencher le téléchargement
-    const link = document.createElement('a');
-    link.href = url;
-    
-    // Générer un nom de fichier avec timestamp
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
-    link.download = `${filename}_${timestamp}.json`;
-    
-    // Déclencher le téléchargement
-    document.body.appendChild(link);
-    link.click();
-    
-    // Nettoyer
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   }
 
   onSelectionChange(selectedCards: Card[]): void {

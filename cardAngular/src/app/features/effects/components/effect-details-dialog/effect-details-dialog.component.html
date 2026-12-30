@@ -25,6 +25,10 @@
             <label>Description :</label>
             <span>{{ data.effect.description }}</span>
           </div>
+          <div class="info-item">
+            <label>Activation :</label>
+            <span>{{ getActivationTypeLabel(data.effect.activationType) }}</span>
+          </div>
         </div>
       </div>
 

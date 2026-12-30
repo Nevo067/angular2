@@ -25,6 +25,19 @@
          </mat-error>
        </mat-form-field>
 
+       <mat-form-field appearance="outline" class="full-width">
+         <mat-label>Type d'activation</mat-label>
+         <mat-select formControlName="activationType">
+           <mat-option *ngFor="let type of activationTypes" [value]="type">
+             {{ getActivationTypeLabel(type) }}
+           </mat-option>
+         </mat-select>
+         <mat-hint>Définit comment Unity déclenche cet effet.</mat-hint>
+         <mat-error *ngIf="hasError('activationType', 'required')">
+           {{ getErrorMessage('activationType') }}
+         </mat-error>
+       </mat-form-field>
+
        <!-- Section Conditions -->
        <div class="section-container">
          <h3 class="section-title">Conditions associées</h3>

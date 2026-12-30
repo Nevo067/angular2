@@ -9,7 +9,7 @@ import {
   EffectService,
   ParameterDefinitionService
 } from '../../../../core/services';
-import { ActionCard, Effect } from '../../../../core/models';
+import { ActionCard, ActivationType, Effect } from '../../../../core/models';
 import { downloadJsonFile } from '../../../../shared/utils/download-json';
 import {
   attachParameterDefinitions,
@@ -40,6 +40,11 @@ export class EffectListComponent implements OnInit {
   effects: Effect[] = [];
   loading = false;
   exporting = false;
+  activationTypeLabels: Record<ActivationType, string> = {
+    IMMEDIATE: 'Immédiat',
+    REACTIVE: 'Réactif',
+    PERSISTENT: 'Persistant'
+  };
 
   tableConfig: TableConfig<Effect> = {
     columns: [
@@ -62,6 +67,17 @@ export class EffectListComponent implements OnInit {
         label: 'Description',
         type: 'text',
         sortable: true
+      },
+      {
+        key: 'activationType',
+        label: 'Activation',
+        type: 'chip',
+        sortable: true,
+        formatter: (value: ActivationType | null | undefined) => value ? this.activationTypeLabels[value] || value : 'Non défini',
+        chipConfig: {
+          color: 'primary',
+          textColor: 'white'
+        }
       },
       {
         key: 'conditions',
@@ -557,6 +573,7 @@ export class EffectListComponent implements OnInit {
       id: effectData.id,
       effectName: effectData.effectName,
       description: effectData.description,
+      activationType: effectData.activationType,
       conditionCardIds: effectData.selectedConditions || [],
       actionIds: effectData.selectedActions || []
     };

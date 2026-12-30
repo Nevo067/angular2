@@ -8,6 +8,7 @@ import {
   CreateCardRequest,
   UpdateCardRequest,
   AddEffectToCardRequest,
+  CardCatalogExport,
   CreateCardWithImageRequest,
   CreateCardWithImageResponse,
   PaginationParams,
@@ -88,6 +89,13 @@ export class CardService extends BaseApiService {
    */
   searchCardsByName(name: string): Observable<Card[]> {
     return this.get<Card[]>(`${this.endpoint}/search`, { name });
+  }
+
+  /**
+   * Exporte le catalogue Unity depuis le backend.
+   */
+  exportCardsCatalog(): Observable<CardCatalogExport> {
+    return this.get<CardCatalogExport>(`${this.endpoint}/export`);
   }
 
   /**
@@ -239,6 +247,9 @@ export class CardService extends BaseApiService {
     }
     if (request.manaValue !== undefined && request.manaValue != null) {
       formData.append('manaValue', request.manaValue.toString());
+    }
+    if (request.manaValueRole !== undefined && request.manaValueRole != null) {
+      formData.append('manaValueRole', request.manaValueRole);
     }
 
     // Ajouter les effets si présents

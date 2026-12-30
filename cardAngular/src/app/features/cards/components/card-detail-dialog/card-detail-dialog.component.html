@@ -66,6 +66,14 @@
             <label>Coût en mana :</label>
             <span>{{ card.manaValue }} mana</span>
           </div>
+          <div class="info-item" *ngIf="isWeaponCard && card.manaValue != null">
+            <label>Coût en mana :</label>
+            <span>{{ card.manaValue }} mana</span>
+          </div>
+          <div class="info-item" *ngIf="card.manaValueRole">
+            <label>Rôle mana :</label>
+            <span>{{ card.manaValueRole === 'COST' ? 'Coût' : 'Valeur' }}</span>
+          </div>
           <div class="info-item full-width">
             <label>Tags :</label>
             <span>{{ tagsAsString }}</span>
