@@ -4,7 +4,7 @@ import { AbstractControl, FormArray, FormBuilder, FormGroup, Validators } from '
 import { Router } from '@angular/router';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
-import { Effect, ConditionCard, ActionCard, EffectParameterValueDTO, ParameterDefinitionDTO, ActionParameterValueDTO, ConditionParameterValueDTO } from '../../../../core/models';
+import { ActivationType, Effect, ConditionCard, ActionCard, EffectParameterValueDTO, ParameterDefinitionDTO, ActionParameterValueDTO, ConditionParameterValueDTO } from '../../../../core/models';
 import { ActionParameterService, ConditionCardService, ActionCardService, EffectParameterService, ParameterDefinitionService } from '../../../../core/services';
 import { ParameterEditorComponent } from '../../../../shared/components/parameter-editor/parameter-editor.component';
 import { UiFeedbackService } from '../../../../shared/services/ui-feedback.service';
@@ -27,6 +27,12 @@ export class EffectEditDialogComponent implements OnInit {
   expandedActions: Set<number> = new Set();
   /** True pendant la sauvegarde des paramètres d’effet (évite double clic et indique l’attente). */
   saving = false;
+  activationTypes: ActivationType[] = ['IMMEDIATE', 'REACTIVE', 'PERSISTENT'];
+  activationTypeLabels: Record<ActivationType, string> = {
+    IMMEDIATE: 'Immédiat',
+    REACTIVE: 'Réactif',
+    PERSISTENT: 'Persistant'
+  };
   @ViewChildren(ParameterEditorComponent) parameterEditors!: QueryList<ParameterEditorComponent>;
 
   constructor(
@@ -59,6 +65,7 @@ export class EffectEditDialogComponent implements OnInit {
       id: [null],
       effectName: ['', [Validators.required, Validators.minLength(2)]],
       description: ['', [Validators.required]],
+      activationType: ['IMMEDIATE' as ActivationType, [Validators.required]],
       selectedConditions: this.fb.array([]),
       selectedActions: this.fb.array([])
     });
@@ -93,7 +100,8 @@ export class EffectEditDialogComponent implements OnInit {
       this.effectForm.patchValue({
         id: this.data.effect.id,
         effectName: this.data.effect.effectName,
-        description: this.data.effect.description
+        description: this.data.effect.description,
+        activationType: this.data.effect.activationType || 'IMMEDIATE'
       });
 
       // Charger les conditions associées
@@ -340,6 +348,10 @@ export class EffectEditDialogComponent implements OnInit {
       return `Minimum ${control.errors?.['minlength'].requiredLength} caractères`;
     }
     return '';
+  }
+
+  getActivationTypeLabel(type: ActivationType): string {
+    return this.activationTypeLabels[type] || type;
   }
 
   // Gestion des conditions

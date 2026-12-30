@@ -112,6 +112,7 @@ export function buildEffectExportNode(
     id: effect.id,
     effectName: effect.effectName || '',
     description: effect.description || '',
+    activationType: effect.activationType || 'IMMEDIATE',
     conditionCards: conditionRows.map((condition: any) => {
       const cid = condition.conditionId ?? condition.id;
       const key = `${effect.id}-${cid}`;

@@ -2,6 +2,8 @@ import { ConditionCard } from './condition-card.model';
 import { ActionCard } from './action-card.model';
 import { ConditionParameterValueDTO } from './condition-parameter-value.model';
 
+export type ActivationType = 'IMMEDIATE' | 'REACTIVE' | 'PERSISTENT';
+
 /**
  * Condition liée à un effet avec paramètres propres à la liaison (API /complete, /conditions).
  */
@@ -20,6 +22,7 @@ export interface Effect {
   id: number;
   effectName: string;
   description: string;
+  activationType?: ActivationType;
   /** Réponses complètes : paramètres par liaison effet/condition */
   conditions?: EffectCondition[];
   /** Réponse entité simple (GET /Effect/:id) : cartes sans paramètres de liaison */
@@ -49,6 +52,7 @@ export function getEffectConditionsForDisplay(effect: Effect): { id: number; nam
 export interface CreateEffectRequest {
   effectName: string;
   description: string;
+  activationType?: ActivationType;
   conditionCardIds: number[];
   actionIds: number[];
 }
@@ -60,6 +64,7 @@ export interface UpdateEffectRequest {
   id: number;
   effectName: string;
   description: string;
+  activationType?: ActivationType;
   conditionCardIds: number[];
   actionIds: number[];
 }

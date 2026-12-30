@@ -1,6 +1,6 @@
 import { Component, Inject } from '@angular/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { Effect, getEffectConditionsForDisplay } from '../../../../core/models';
+import { ActivationType, Effect, getEffectConditionsForDisplay } from '../../../../core/models';
 
 @Component({
   selector: 'app-effect-details-dialog',
@@ -9,6 +9,11 @@ import { Effect, getEffectConditionsForDisplay } from '../../../../core/models';
   standalone: false
 })
 export class EffectDetailsDialogComponent {
+  activationTypeLabels: Record<ActivationType, string> = {
+    IMMEDIATE: 'Immédiat',
+    REACTIVE: 'Réactif',
+    PERSISTENT: 'Persistant'
+  };
 
   constructor(
     public dialogRef: MatDialogRef<EffectDetailsDialogComponent>,
@@ -17,6 +22,10 @@ export class EffectDetailsDialogComponent {
 
   get conditionRows(): { id: number; nameCondition?: string; description?: string }[] {
     return getEffectConditionsForDisplay(this.data.effect);
+  }
+
+  getActivationTypeLabel(type: ActivationType | null | undefined): string {
+    return type ? this.activationTypeLabels[type] || type : 'Non défini';
   }
 
   onClose(): void {

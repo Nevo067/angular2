@@ -3,6 +3,8 @@ import { ElementType } from '../enums/element-type.enum';
 import { MonsterType } from '../enums/monster-type.enum';
 import { Effect } from './effect.model';
 
+export type ManaValueRole = 'COST' | 'VALUE';
+
 /**
  * Modèle principal pour les cartes
  */
@@ -18,6 +20,7 @@ export interface Card {
   imageUrl: string;
   effects: Effect[];
   manaValue?: number;
+  manaValueRole?: ManaValueRole;
   hitPoints?: number;
   level?: number;
 }
@@ -35,6 +38,8 @@ export interface CreateCardRequest {
   defensePoints: number;
   imageUrl?: string;
   effects?: { id: number }[];
+  manaValue?: number;
+  manaValueRole?: ManaValueRole;
   hitPoints?: number;
   level?: number;
 }
@@ -54,6 +59,7 @@ export interface UpdateCardRequest {
   imageUrl?: string;
   effects?: { id: number }[];
   manaValue?: number;
+  manaValueRole?: ManaValueRole;
   hitPoints?: number;
   level?: number;
 }
@@ -85,6 +91,7 @@ export interface CreateCardWithImageRequest {
   level?: number;
   // Pour les cartes Mana
   manaValue?: number;
+  manaValueRole?: ManaValueRole;
 }
 
 /**
@@ -93,4 +100,14 @@ export interface CreateCardWithImageRequest {
 export interface CreateCardWithImageResponse {
   card: Card;
   message: string;
+}
+
+/**
+ * Catalogue JSON Unity renvoyé par GET /Card/export.
+ */
+export interface CardCatalogExport {
+  exportVersion: string;
+  exportDate: string;
+  cards: unknown[];
+  parameterDefinitions: unknown[];
 }

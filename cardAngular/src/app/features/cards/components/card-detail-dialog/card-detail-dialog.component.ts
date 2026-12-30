@@ -40,7 +40,8 @@ export class CardDetailDialogComponent implements OnInit {
   cardTypeLabels: Record<CardType, string> = {
     [CardType.MONSTRE]: 'Monstre',
     [CardType.MAGIC]: 'Magic',
-    [CardType.MANA]: 'Mana'
+    [CardType.MANA]: 'Mana',
+    [CardType.ARME]: 'Arme'
   };
 
   constructor(
@@ -103,6 +104,10 @@ export class CardDetailDialogComponent implements OnInit {
 
   get isMagicCard(): boolean {
     return this.card?.cardType === CardType.MAGIC;
+  }
+
+  get isWeaponCard(): boolean {
+    return this.card?.cardType === CardType.ARME;
   }
 
   get tagsAsString(): string {

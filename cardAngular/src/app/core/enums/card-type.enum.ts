@@ -4,7 +4,8 @@
 export enum CardType {
   MONSTRE = 'MONSTRE',
   MAGIC = 'MAGIC',
-  MANA = 'MANA'
+  MANA = 'MANA',
+  ARME = 'ARME'
 }
 
 /**
@@ -13,6 +14,7 @@ export enum CardType {
 export const CardTypeLabels: Record<CardType, string> = {
   [CardType.MONSTRE]: 'Monstre',
   [CardType.MAGIC]: 'Magic',
-  [CardType.MANA]: 'Mana'
+  [CardType.MANA]: 'Mana',
+  [CardType.ARME]: 'Arme'
 };
 

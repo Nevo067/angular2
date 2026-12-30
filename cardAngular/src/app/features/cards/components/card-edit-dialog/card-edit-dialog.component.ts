@@ -1,7 +1,7 @@
 import { Component, Inject, OnInit, ChangeDetectorRef } from '@angular/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
-import { Card, CreateCardWithImageRequest, Effect, ConditionCard, getEffectConditionsForDisplay } from '../../../../core/models';
+import { Card, CreateCardWithImageRequest, Effect, ConditionCard, ManaValueRole, getEffectConditionsForDisplay } from '../../../../core/models';
 import { CardType, MonsterType, ElementType } from '../../../../core/enums';
 import { ActionCardService, ConditionCardService, FileService, CardService, EffectService } from '../../../../core/services';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -31,6 +31,7 @@ export class CardEditDialogComponent implements OnInit {
   cardTypes = Object.values(CardType);
   monsterTypes = Object.values(MonsterType);
   elementTypes = Object.values(ElementType);
+  manaValueRoles: ManaValueRole[] = ['COST', 'VALUE'];
 
   // Listes pour les effets et conditions
   availableEffects: Effect[] = [];
@@ -60,7 +61,13 @@ export class CardEditDialogComponent implements OnInit {
   cardTypeLabels: Record<CardType, string> = {
     [CardType.MONSTRE]: 'Monstre',
     [CardType.MAGIC]: 'Magic',
-    [CardType.MANA]: 'Mana'
+    [CardType.MANA]: 'Mana',
+    [CardType.ARME]: 'Arme'
+  };
+
+  manaValueRoleLabels: Record<ManaValueRole, string> = {
+    COST: 'Coût',
+    VALUE: 'Valeur'
   };
 
   constructor(
@@ -101,6 +108,7 @@ export class CardEditDialogComponent implements OnInit {
       hitPoints: [1], // Points de vie, requis pour les cartes Monstre
       level: [null as number | null], // Niveau du monstre (1 à 4)
       manaValue: [null as number | null], // Pour les cartes Mana
+      manaValueRole: ['COST' as ManaValueRole],
       tags: [''], // Champ pour les tags (séparés par des virgules)
       imageUrl: [''],
       actions: this.fb.array([]),
@@ -132,8 +140,9 @@ export class CardEditDialogComponent implements OnInit {
       const levelControl = this.cardForm.get('level');
 
       const manaValueControl = this.cardForm.get('manaValue');
-      if (cardType === CardType.MAGIC) {
-        // Retirer les validators required pour les cartes Magic
+      const manaValueRoleControl = this.cardForm.get('manaValueRole');
+      if (cardType === CardType.MAGIC || cardType === CardType.ARME) {
+        // Retirer les validators required pour les cartes Magic et Arme
         monsterTypeControl?.clearValidators();
         attackPointsControl?.clearValidators();
         attackPointsControl?.setValidators([Validators.min(0)]);
@@ -144,6 +153,8 @@ export class CardEditDialogComponent implements OnInit {
         levelControl?.clearValidators();
         levelControl?.setValue(null, { emitEvent: false });
         manaValueControl?.setValidators([Validators.required, Validators.min(1)]);
+        manaValueRoleControl?.setValidators([Validators.required]);
+        manaValueRoleControl?.setValue('COST', { emitEvent: false });
 
         // Réinitialiser les valeurs
         monsterTypeControl?.setValue(null, { emitEvent: false });
@@ -162,6 +173,8 @@ export class CardEditDialogComponent implements OnInit {
         levelControl?.setValue(null, { emitEvent: false });
         manaValueControl?.clearValidators();
         manaValueControl?.setValidators([Validators.min(1)]);
+        manaValueRoleControl?.setValidators([Validators.required]);
+        manaValueRoleControl?.setValue('VALUE', { emitEvent: false });
 
         monsterTypeControl?.setValue(null, { emitEvent: false });
         attackPointsControl?.setValue(0, { emitEvent: false });
@@ -174,6 +187,8 @@ export class CardEditDialogComponent implements OnInit {
         hitPointsControl?.setValidators([Validators.required, Validators.min(1)]);
         levelControl?.setValidators([Validators.required, Validators.min(1), Validators.max(4)]);
         manaValueControl?.setValidators([Validators.required, Validators.min(1)]);
+        manaValueRoleControl?.setValidators([Validators.required]);
+        manaValueRoleControl?.setValue('COST', { emitEvent: false });
       }
 
       // Mettre à jour l'état de validation
@@ -183,6 +198,7 @@ export class CardEditDialogComponent implements OnInit {
       hitPointsControl?.updateValueAndValidity({ emitEvent: false });
       levelControl?.updateValueAndValidity({ emitEvent: false });
       manaValueControl?.updateValueAndValidity({ emitEvent: false });
+      manaValueRoleControl?.updateValueAndValidity({ emitEvent: false });
     });
   }
 
@@ -201,6 +217,7 @@ export class CardEditDialogComponent implements OnInit {
       const cardData = {
         ...this.data.card,
         cardType: this.data.card.cardType || CardType.MONSTRE, // Valeur par défaut si null/undefined
+        manaValueRole: this.data.card.manaValueRole || this.getDefaultManaValueRole(this.data.card.cardType || CardType.MONSTRE),
         tags: tagsValue // Convertir les tags en chaîne pour le formulaire
       };
 
@@ -390,6 +407,14 @@ export class CardEditDialogComponent implements OnInit {
     return this.cardTypeLabels[type] || type;
   }
 
+  getManaValueRoleLabel(role: ManaValueRole): string {
+    return this.manaValueRoleLabels[role] || role;
+  }
+
+  private getDefaultManaValueRole(cardType: CardType): ManaValueRole {
+    return cardType === CardType.MANA ? 'VALUE' : 'COST';
+  }
+
   get selectedCardTypeLabel(): string {
     const cardType = this.cardForm.get('cardType')?.value;
     if (!cardType) {
@@ -405,6 +430,11 @@ export class CardEditDialogComponent implements OnInit {
     return cardType === CardType.MAGIC;
   }
 
+  get isWeaponCard(): boolean {
+    const cardType = this.cardForm.get('cardType')?.value;
+    return cardType === CardType.ARME;
+  }
+
   get isManaCard(): boolean {
     const cardType = this.cardForm.get('cardType')?.value;
     return cardType === CardType.MANA;
@@ -413,6 +443,14 @@ export class CardEditDialogComponent implements OnInit {
   get isMonsterCard(): boolean {
     const cardType = this.cardForm.get('cardType')?.value;
     return cardType === CardType.MONSTRE;
+  }
+
+  get usesManaValueCard(): boolean {
+    const cardType = this.cardForm.get('cardType')?.value;
+    return cardType === CardType.MANA ||
+      cardType === CardType.MONSTRE ||
+      cardType === CardType.MAGIC ||
+      cardType === CardType.ARME;
   }
 
   onSave(): void {
@@ -472,8 +510,8 @@ export class CardEditDialogComponent implements OnInit {
     console.log('🎯 Effets formatés:', effects);
 
     // Préparer la requête en fonction du type de carte
-    const isNonMonster = formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.MANA;
-    const usesManaValue = formValue.cardType === CardType.MANA || formValue.cardType === CardType.MONSTRE || formValue.cardType === CardType.MAGIC;
+    const isNonMonster = formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.MANA || formValue.cardType === CardType.ARME;
+    const usesManaValue = formValue.cardType === CardType.MANA || formValue.cardType === CardType.MONSTRE || formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.ARME;
     const request: CreateCardWithImageRequest = {
       name: formValue.name,
       cardType: formValue.cardType,
@@ -490,7 +528,8 @@ export class CardEditDialogComponent implements OnInit {
         hitPoints: formValue.hitPoints != null ? Number(formValue.hitPoints) : 1,
         ...(formValue.level != null ? { level: Number(formValue.level) } : {})
       }),
-      ...(usesManaValue && formValue.manaValue != null ? { manaValue: Number(formValue.manaValue) } : {})
+      ...(usesManaValue && formValue.manaValue != null ? { manaValue: Number(formValue.manaValue) } : {}),
+      ...(usesManaValue ? { manaValueRole: formValue.manaValueRole || this.getDefaultManaValueRole(formValue.cardType) } : {})
     };
 
     console.log('📦 Requête complète:', request);
@@ -574,8 +613,8 @@ export class CardEditDialogComponent implements OnInit {
     console.log('🎯 Effets formatés (oldMethod):', effects);
 
     // Préparer les données en fonction du type de carte
-    const isNonMonster = formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.MANA;
-    const usesManaValue = formValue.cardType === CardType.MANA || formValue.cardType === CardType.MONSTRE || formValue.cardType === CardType.MAGIC;
+    const isNonMonster = formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.MANA || formValue.cardType === CardType.ARME;
+    const usesManaValue = formValue.cardType === CardType.MANA || formValue.cardType === CardType.MONSTRE || formValue.cardType === CardType.MAGIC || formValue.cardType === CardType.ARME;
     const cardData: any = {
       id: formValue.id,
       name: formValue.name,
@@ -593,7 +632,8 @@ export class CardEditDialogComponent implements OnInit {
         hitPoints: formValue.hitPoints != null ? Number(formValue.hitPoints) : 1,
         ...(formValue.level != null ? { level: Number(formValue.level) } : {})
       }),
-      ...(usesManaValue && formValue.manaValue != null ? { manaValue: Number(formValue.manaValue) } : {})
+      ...(usesManaValue && formValue.manaValue != null ? { manaValue: Number(formValue.manaValue) } : {}),
+      ...(usesManaValue ? { manaValueRole: formValue.manaValueRole || this.getDefaultManaValueRole(formValue.cardType) } : {})
     };
 
     console.log('📦 Données de carte à sauvegarder:', cardData);
@@ -753,7 +793,7 @@ export class CardEditDialogComponent implements OnInit {
           return false;
         }
       }
-      if (cardType === CardType.MAGIC) {
+      if (cardType === CardType.MAGIC || cardType === CardType.ARME) {
         const manaValue = this.cardForm.get('manaValue')?.value;
         if (manaValue == null || manaValue === undefined || manaValue < 1) {
           return false;
